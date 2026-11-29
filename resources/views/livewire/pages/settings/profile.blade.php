@@ -25,6 +25,13 @@
         </form>
     </x-ui.card>
 
+    <x-ui.card title="Emails" subtitle="Payment, invoice and support emails are always sent.">
+        <label class="flex items-start gap-3 text-sm">
+            <input type="checkbox" wire:model.live="product_emails" class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500 dark:border-white/20 dark:bg-white/5" data-product-emails>
+            <span><span class="font-medium">Renewal reminders</span><span class="block text-slate-500 dark:text-slate-400">A reminder 7 days and 1 day before a paid plan ends,.</span></span>
+        </label>
+    </x-ui.card>
+
     <x-ui.card title="Delete account" subtitle="Permanently remove your account and all trading data.">
         <div x-data="{ confirming: {{ $errors->has('delete_password') ? 'true' : 'false' }} }">
             <p class="text-sm text-slate-600 dark:text-slate-300">This deletes your trading accounts, trades, notes, screenshots, strategies and settings. It cannot be undone.</p>

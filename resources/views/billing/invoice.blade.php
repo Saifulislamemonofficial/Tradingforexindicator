@@ -58,6 +58,9 @@
                     <td>{{ $invoice->period_start?->timezone($tz)->format('d M Y') }} – {{ $invoice->period_end?->timezone($tz)->format('d M Y') }}</td>
                     <td class="num">{{ \App\Support\Money::format($invoice->subtotal, $invoice->currency) }}</td>
                 </tr>
+                @if ((float) $invoice->discount !== 0.0)
+                    <tr><td colspan="2" class="num">Discount{{ $invoice->coupon_code ? ' ('.$invoice->coupon_code.')' : '' }}</td><td class="num">−{{ \App\Support\Money::format($invoice->discount, $invoice->currency) }}</td></tr>
+                @endif
                 @if ((float) $invoice->tax !== 0.0)
                     <tr><td colspan="2" class="num">Tax</td><td class="num">{{ \App\Support\Money::format($invoice->tax, $invoice->currency) }}</td></tr>
                 @endif

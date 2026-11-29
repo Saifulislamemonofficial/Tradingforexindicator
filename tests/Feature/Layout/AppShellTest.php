@@ -17,9 +17,9 @@ class AppShellTest extends TestCase
         $this->actingAs(User::factory()->create(['name' => 'Ada Lovelace']));
     }
 
-    public function test_root_redirects_to_dashboard(): void
+    public function test_root_shows_the_landing_page_with_a_dashboard_link(): void
     {
-        $this->get('/')->assertRedirect('/dashboard');
+        $this->get('/')->assertOk()->assertSee('Open dashboard');
     }
 
     public function test_dashboard_renders_app_shell(): void

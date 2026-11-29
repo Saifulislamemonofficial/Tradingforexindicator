@@ -29,6 +29,7 @@ class Invoice extends Model
             'plan' => SubscriptionPlan::class,
             'billing_cycle' => BillingCycle::class,
             'subtotal' => 'decimal:2',
+            'discount' => 'decimal:2',
             'tax' => 'decimal:2',
             'total' => 'decimal:2',
             'period_start' => 'datetime',

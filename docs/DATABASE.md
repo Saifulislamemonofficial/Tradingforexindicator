@@ -25,7 +25,7 @@ users ─┬─< trading_accounts >── brokers (global catalogue)
 
 | Table | Purpose | Key constraints |
 |---|---|---|
-| `users` | Accounts + profile (timezone, base currency, theme, `is_admin`, `suspended_at`/`suspension_reason`, last login) | `email` unique |
+| `users` | Accounts + profile (timezone, base currency, theme, `is_admin`, `suspended_at`/`suspension_reason`, last login), `referral_code`, `referred_by`/`referred_at`, `product_emails` opt-out | `email` unique; `referral_code` unique |
 | `brokers` | Exness, XM, Other MT5. Capability flags `supports_mt5`, `supports_proprietary_api`, `supports_csv` | `slug` unique; `RESTRICT` delete while accounts use it |
 | `trading_accounts` | Broker account: number, server, platform, connector, type, currency, leverage, balances, hashed sync token | unique (`user_id`, `broker_id`, `account_number`, `server`); `sync_token_hash` unique; soft deletes; **no password column** |
 | `trades` | Positions: ticket, symbol, direction, volume, prices, SL/TP, times, commission, swap, profit, `net_profit`, risk, rating, emotion, tags; journal fields `instrument_id`, `asset_class`, `conversion_rate`, `r_multiple`, `pips`, `entry_reason`, `exit_reason`, `mistakes`, `lessons_learned`, `personal_notes`; psychology fields `emotion_after`, `confidence` (1–10), `followed_plan`, `mistake_tags` (JSON) | **unique (`trading_account_id`, `broker_ticket`)** for sync duplicate prevention; indexes on (`user_id`, `closed_at`/`symbol`/`status`) |
@@ -40,8 +40,14 @@ users ─┬─< trading_accounts >── brokers (global catalogue)
 | `risk_settings` | Risk % per trade, daily/weekly loss, drawdown, max trades, min R:R | one default per user (model rule) + unique (`user_id`, `trading_account_id`) |
 | `plans` | Free / Pro / Premium: prices (monthly, yearly, currency), `limits` JSON (null = unlimited), features, `is_active`. Defaults from `config/tradepilot.php`, edited in /admin/plans | `slug` unique |
 | `subscriptions` | Plan (free/pro/premium), status, cycle, price paid, period, `provider` (null = Free, `offline`, `complimentary`), `granted_by`, `notes` | index (`status`, `plan`); `provider_subscription_id` unique |
-| `payment_requests` | Offline payment the customer reports: plan, cycle, amount (plan price at submission), method, normalised `reference`, sender, `paid_on`, private `proof_path`, status (pending/approved/rejected/canceled), reviewer, `invoice_id` | index (`method`, `reference`); one pending/approved request per method+reference (service rule, row lock) |
-| `invoices` | Billing history, written only for confirmed payments: `number` (TP-YYYY-NNNNNN), totals (DECIMAL), period, `paid_at`, provider + `provider_invoice_id` | `number` unique; unique (`provider`, `provider_invoice_id`) |
+| `payment_requests` | Offline payment the customer reports: plan, cycle, amount (plan price at submission), method, normalised `reference`, sender, `paid_on`, private `proof_path`, status (pending/approved/rejected/canceled), reviewer, `invoice_id`, `list_price`/`discount`/`coupon_id` | index (`method`, `reference`); one pending/approved request per method+reference (service rule, row lock) |
+| `invoices` | Billing history, written only for confirmed payments: `number` (TP-YYYY-NNNNNN), totals (DECIMAL) with `discount` and `coupon_code`, period, `paid_at`, provider + `provider_invoice_id` | `number` unique; unique (`provider`, `provider_invoice_id`) |
+| `coupons` | Discount codes: percent/fixed, value, currency, plan and cycle restrictions (JSON), total and per-user limits, start/expiry, `is_active` | `code` unique |
+| `coupon_redemptions` | Coupon use per payment request: discount, status reserved/redeemed/released, `invoice_id` | `payment_request_id` unique |
+| `referral_commissions` | Commission per paid invoice of a referred user: invoice total, rate, amount, status pending/approved/paid/void, `available_at`, payout reference | `invoice_id` unique |
+| `support_tickets` / `support_messages` | Customer tickets (ULID, category, priority, status, assignee, first response, closed) and their messages (`is_staff`) | tenant scoped; messages cascade with ticket |
+| `feedback_items` / `feedback_votes` | Shared feature-request board (type, status, admin response, `votes_count`) and one vote per user | unique (`feedback_item_id`, `user_id`) |
+| `email_log` | Notifications that must go out once (renewal reminders) | unique (`type`, `dedupe_key`) |
 | `platform_settings` | Key/value JSON: registration, support email, announcement, payment methods | `key` primary |
 | `coach_reports` | AI coach report per period: type (weekly/monthly), start/end, currency, status, `facts`/`insights`/`ai_output` JSON, `ai_status`, provider, model, tokens | unique (`user_id`, `period_type`, `period_start`, `currency`) |
 | `ai_usage` | One AI provider call: status (pending/success/failed/rejected), tokens. Only `success` counts towards `ai_reviews_per_month` | index (`user_id`, `created_at`) |
@@ -59,4 +65,4 @@ php artisan migrate:fresh --seed
 ```
 
 - `BrokerSeeder` (all environments, idempotent).
-- `DemoDataSeeder` (never in production): `admin@tradepilot.test` / `DemoTrader2026` (administrator), `demo@tradepilot.test` / `DemoTrader2026` (Pro plan bought through an approved offline payment, Exness live + XM demo, ~90 trades over 45 sessions, notes, screenshots, risk rules) and `sarah@tradepilot.test` / `DemoTrader2026` (Free plan, one payment waiting in the admin queue) for isolation checks. Trade P&L is derived from price move × contract size × lots.
+- `DemoDataSeeder` (never in production): `admin@tradepilot.test` / `DemoTrader2026` (administrator), `demo@tradepilot.test` / `DemoTrader2026` (Pro plan bought through an approved offline payment, Exness live + XM demo, ~90 trades over 45 sessions, notes, screenshots, risk rules) and `sarah@tradepilot.test` / `DemoTrader2026` (Free plan, one payment waiting in the admin queue) for isolation checks, referred by demo. Growth demo data: coupon `LAUNCH20`, a support ticket with a staff reply and three feedback items; no referral commission is seeded. Trade P&L is derived from price move × contract size × lots.

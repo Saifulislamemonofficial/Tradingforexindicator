@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\Billing\InvoiceController;
 use App\Http\Controllers\Billing\PaymentProofController;
 use App\Http\Controllers\BridgeDownloadController;
+use App\Http\Controllers\ReferralLinkController;
 use App\Http\Controllers\Reports\ExportController;
 use App\Http\Controllers\Reports\ImportReportController;
 use App\Http\Controllers\ScreenshotController;
@@ -16,14 +17,18 @@ use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Auth\ResetPassword;
 use App\Livewire\Auth\VerifyEmail;
+use App\Livewire\Marketing\Landing;
+use App\Livewire\Marketing\Pricing;
 use App\Livewire\Pages\Accounts;
 use App\Livewire\Pages\Billing;
 use App\Livewire\Pages\Coach;
 use App\Livewire\Pages\Dashboard;
+use App\Livewire\Pages\Feedback;
 use App\Livewire\Pages\Imports;
 use App\Livewire\Pages\Instruments;
 use App\Livewire\Pages\Journal;
 use App\Livewire\Pages\Psychology;
+use App\Livewire\Pages\Referrals;
 use App\Livewire\Pages\Reports;
 use App\Livewire\Pages\Screenshots;
 use App\Livewire\Pages\Settings\Appearance;
@@ -31,9 +36,15 @@ use App\Livewire\Pages\Settings\Password;
 use App\Livewire\Pages\Settings\Profile;
 use App\Livewire\Pages\Strategies;
 use App\Livewire\Pages\Styleguide;
+use App\Livewire\Pages\Support;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/dashboard');
+/*
+| Public marketing pages.
+*/
+Route::get('/', Landing::class)->name('home');
+Route::get('/pricing', Pricing::class)->name('pricing');
+Route::get('/r/{code}', ReferralLinkController::class)->middleware('throttle:60,1')->name('referral.link');
 
 /*
 | Guest-only authentication screens.
@@ -98,6 +109,11 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('/billing/invoices/{invoice}', InvoiceController::class)->name('billing.invoice');
     Route::get('/payments/{paymentRequest}/proof', PaymentProofController::class)->name('payments.proof');
 
+    Route::get('/referrals', Referrals\Index::class)->name('referrals.index');
+    Route::get('/support', Support\Index::class)->name('support.index');
+    Route::get('/support/{ticket}', Support\Show::class)->name('support.show');
+    Route::get('/feedback', Feedback\Index::class)->name('feedback.index');
+
     Route::redirect('/settings', '/settings/profile')->name('settings');
     Route::get('/settings/profile', Profile::class)->name('settings.profile');
     Route::get('/settings/password', Password::class)->name('settings.password');
@@ -123,4 +139,10 @@ Route::middleware(['auth', 'auth.session', 'verified', 'admin', 'password.confir
         Route::get('/revenue', Admin\Revenue::class)->name('revenue');
         Route::get('/revenue/invoices.csv', RevenueExportController::class)->middleware('throttle:exports')->name('revenue.export');
         Route::get('/settings', Admin\Settings::class)->name('settings');
+        Route::get('/analytics', Admin\Analytics::class)->name('analytics');
+        Route::get('/coupons', Admin\Coupons::class)->name('coupons');
+        Route::get('/referrals', Admin\Referrals::class)->name('referrals');
+        Route::get('/support', Admin\Support\Index::class)->name('support.index');
+        Route::get('/support/{ticket}', Admin\Support\Show::class)->name('support.show');
+        Route::get('/feedback', Admin\Feedback::class)->name('feedback');
     });

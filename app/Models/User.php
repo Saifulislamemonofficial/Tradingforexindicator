@@ -7,6 +7,7 @@ use App\Models\Scopes\OwnedByAuthenticatedUserScope;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -47,6 +48,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'referred_at' => 'datetime',
+            'product_emails' => 'boolean',
             'suspended_at' => 'datetime',
         ];
     }
@@ -155,5 +158,33 @@ class User extends Authenticatable implements MustVerifyEmail
             ->take(2)
             ->map(fn (string $part) => mb_strtoupper(mb_substr($part, 0, 1)))
             ->implode('');
+    }
+
+    public function referrer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'referred_by');
+    }
+
+    public function referrals(): HasMany
+    {
+        return $this->hasMany(User::class, 'referred_by');
+    }
+
+    /**
+     * The user's referral code, created on first use (8 characters, no
+     * look-alike letters).
+     */
+    public function ensureReferralCode(): string
+    {
+        $code = $this->attributes['referral_code'] ?? null;
+        if ($code) {
+            return $code;
+        }
+        do {
+            $code = substr(str_shuffle(str_repeat('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 3)), 0, 8);
+        } while (static::query()->where('referral_code', $code)->exists());
+        $this->forceFill(['referral_code' => $code])->save();
+
+        return $code;
     }
 }

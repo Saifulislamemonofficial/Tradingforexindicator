@@ -5,6 +5,7 @@ namespace App\Livewire\Pages\Billing;
 use App\Enums\BillingCycle;
 use App\Models\Plan;
 use App\Services\Billing\Providers\OfflinePaymentProvider;
+use App\Services\Growth\CouponService;
 use App\Services\PlatformSettings;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -45,6 +46,30 @@ class Pay extends Component
 
     public $proof = null;
 
+    public string $couponCode = '';
+
+    #[Locked]
+    public string $appliedCoupon = '';
+
+    public function applyCoupon(CouponService $coupons): void
+    {
+        $this->resetErrorBag('coupon');
+        $plan = Plan::query()->where('slug', $this->planSlug)->firstOrFail();
+        $key = 'coupon-try|'.Auth::id();
+        if (RateLimiter::tooManyAttempts($key, 20)) {
+            throw ValidationException::withMessages(['coupon' => 'Too many attempts. Please try again later.']);
+        }
+        RateLimiter::hit($key, 3600);
+        $quote = $coupons->quote(Auth::user(), $plan, BillingCycle::tryFrom($this->cycle) ?? BillingCycle::Monthly, $this->couponCode);
+        $this->appliedCoupon = $quote['coupon']?->code ?? '';
+    }
+
+    public function removeCoupon(): void
+    {
+        $this->appliedCoupon = '';
+        $this->couponCode = '';
+    }
+
     public function mount(string $plan, OfflinePaymentProvider $offline): void
     {
         $model = Plan::query()->where('slug', $plan)->where('is_active', true)->first();
@@ -84,7 +109,7 @@ class Pay extends Component
             Auth::user(),
             Plan::query()->where('slug', $this->planSlug)->firstOrFail(),
             BillingCycle::from($validated['cycle']),
-            $validated,
+            $validated + ['coupon' => $this->appliedCoupon ?: null],
             $this->proof,
         );
 
@@ -92,16 +117,26 @@ class Pay extends Component
         $this->redirectRoute('billing.index', navigate: true);
     }
 
-    public function render(PlatformSettings $settings)
+    public function render(PlatformSettings $settings, CouponService $coupons)
     {
         $plan = Plan::query()->where('slug', $this->planSlug)->firstOrFail();
         $cycle = BillingCycle::tryFrom($this->cycle) ?? BillingCycle::Monthly;
         $methods = $settings->paymentMethods();
 
+        try {
+            $quote = $coupons->quote(Auth::user(), $plan, $cycle, $this->appliedCoupon ?: null);
+        } catch (ValidationException $e) {
+            // The coupon no longer fits (e.g. the billing cycle changed).
+            $this->appliedCoupon = '';
+            $this->addError('coupon', $e->validator->errors()->first('coupon'));
+            $quote = $coupons->quote(Auth::user(), $plan, $cycle, null);
+        }
+
         return view('livewire.pages.billing.pay', [
             'plan' => $plan,
             'cycleEnum' => $cycle,
-            'amount' => $plan->price($cycle),
+            'amount' => $quote['amount'],
+            'quote' => $quote,
             'methods' => $methods,
             'selected' => collect($methods)->firstWhere('key', $this->method),
             'instructions' => $settings->get('payment_instructions'),

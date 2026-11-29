@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\Billing\SubscriptionManager;
+use App\Services\Growth\RenewalReminders;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -36,6 +37,12 @@ Artisan::command('tradepilot:expire-subscriptions', function (SubscriptionManage
 })->purpose('Move paid plans that ended (after the grace period) back to Free');
 
 Schedule::command('tradepilot:expire-subscriptions')->hourly();
+
+Artisan::command('tradepilot:renewal-reminders', function (RenewalReminders $reminders) {
+    $this->info('Sent '.$reminders->send().' renewal reminder(s).');
+})->purpose('Email customers whose paid plan ends soon (7 and 1 days before)');
+
+Schedule::command('tradepilot:renewal-reminders')->hourly();
 
 Artisan::command('tradepilot:make-admin {email} {--revoke}', function (string $email) {
     $user = User::query()->where('email', strtolower($email))->first();

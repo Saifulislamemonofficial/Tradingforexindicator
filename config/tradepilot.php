@@ -196,6 +196,25 @@ return [
     ],
 
     /*
+    | Growth: referral / affiliate programme and email reminders.
+    | Commissions are created only from paid invoices (an admin approved a
+    | verified payment) and are held before they can be paid out.
+    */
+    'referrals' => [
+        'enabled' => (bool) env('REFERRALS_ENABLED', true),
+        'rate' => env('REFERRAL_COMMISSION_RATE', '20.00'),   // percent of each paid invoice
+        'months' => (int) env('REFERRAL_COMMISSION_MONTHS', 12), // invoices within N months of sign-up earn commission
+        'hold_days' => (int) env('REFERRAL_HOLD_DAYS', 14),      // before a commission can be approved
+        'cookie_days' => 30,
+        'min_payout' => env('REFERRAL_MIN_PAYOUT', '10.00'),
+    ],
+
+    'notifications' => [
+        // Days before a paid plan ends when a renewal reminder is emailed.
+        'renewal_reminder_days' => [7, 1],
+    ],
+
+    /*
     | Coach analysis thresholds.
     */
     'coach' => [

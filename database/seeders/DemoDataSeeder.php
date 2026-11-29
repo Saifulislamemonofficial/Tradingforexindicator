@@ -17,6 +17,7 @@ use App\Enums\TradeSource;
 use App\Enums\TradeStatus;
 use App\Models\ActivityLog;
 use App\Models\Broker;
+use App\Models\Coupon;
 use App\Models\Instrument;
 use App\Models\PaymentRequest;
 use App\Models\Plan;
@@ -29,6 +30,9 @@ use App\Models\TradingSession;
 use App\Models\TradingStrategy;
 use App\Models\User;
 use App\Services\Billing\SubscriptionManager;
+use App\Services\Growth\FeedbackService;
+use App\Services\Growth\ReferralService;
+use App\Services\Growth\SupportService;
 use App\Services\PlatformSettings;
 use App\Support\Decimal;
 use Brick\Math\BigDecimal;
@@ -72,10 +76,40 @@ class DemoDataSeeder extends Seeder
 
             // A second tenant, so isolation can be checked by logging in as each.
             $other = $this->seedUser('Sarah Collins', 'sarah@tradepilot.test', 'Europe/London', $provision);
+            // Sarah signed up through Rahim's referral link. A commission is
+            // only created if an admin approves her payment (real flow).
+            app(ReferralService::class)->attach($other, $demo->ensureReferralCode());
             $this->seedTradingData($other, tradeDays: 12, xm: false);
             // A payment waiting in the admin queue.
             $this->seedPayment($other, $admin, 'premium', 'yearly', 'bank', 'DEMO-BANK-20261128', approve: false);
+
+            $this->seedGrowth($demo, $other, $admin);
         });
+    }
+
+    /**
+     * Phase 12 demo content: a launch coupon, a support conversation and a
+     * few feedback items, all created through the real services.
+     */
+    private function seedGrowth(User $demo, User $other, User $admin): void
+    {
+        $coupon = new Coupon;
+        $coupon->forceFill([
+            'code' => 'LAUNCH20', 'description' => 'Demo launch offer', 'type' => 'percent', 'value' => '20.00',
+            'max_redemptions' => 100, 'max_per_user' => 1, 'is_active' => true, 'created_by' => $admin->id,
+            'expires_at' => now()->addMonths(2),
+        ])->save();
+
+        $support = app(SupportService::class);
+        $ticket = $support->open($demo, 'XM account stopped syncing', 'sync', 'My XM MT5 account has not synced since yesterday. The bridge says "token rejected".');
+        $support->staffReply($ticket, $admin, 'The token was regenerated on the account page, so the bridge needs the new one. Open Accounts, then Sync, copy the new token into the bridge config and restart it.');
+
+        $feedback = app(FeedbackService::class);
+        $a = $feedback->submit($demo, 'feature', 'Telegram alerts when a risk rule is broken', 'Send a Telegram message when I go over my daily loss limit or max trades per day.');
+        $b = $feedback->submit($other, 'feature', 'cTrader account sync', 'Many prop firms use cTrader. A read-only cTrader connector would help.');
+        $feedback->submit($other, 'improvement', 'Dark mode for printed PDF reports', 'The PDF report is always light; an option for a dark version would be nice on screen.');
+        $feedback->toggleVote($a, $other);
+        $feedback->updateStatus($b, $admin, 'planned', 'We are looking at the cTrader Open API for a read-only connector.');
     }
 
     /**

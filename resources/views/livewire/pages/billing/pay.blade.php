@@ -19,8 +19,24 @@
                 <dl class="mt-4 space-y-2 text-sm">
                     <div class="flex justify-between"><dt class="text-slate-500 dark:text-slate-400">Plan</dt><dd class="font-medium">{{ $plan->name }}</dd></div>
                     <div class="flex justify-between"><dt class="text-slate-500 dark:text-slate-400">Period</dt><dd class="font-medium">1 {{ $cycleEnum === \App\Enums\BillingCycle::Yearly ? 'year' : 'month' }}</dd></div>
-                    <div class="flex justify-between border-t border-slate-100 pt-2 text-base dark:border-white/[0.06]"><dt class="font-semibold">Amount to pay</dt><dd class="font-semibold" data-amount><x-ui.money :amount="$amount" :currency="$plan->currency" /></dd></div>
+                    @if ($quote['coupon'])
+                        <div class="flex justify-between"><dt class="text-slate-500 dark:text-slate-400">Price</dt><dd><x-ui.money :amount="$quote['list_price']" :currency="$plan->currency" /></dd></div>
+                        <div class="flex justify-between text-profit-600 dark:text-profit-500"><dt>Coupon {{ $quote['coupon']->code }} ({{ $quote['coupon']->label() }})</dt><dd data-discount>−<x-ui.money :amount="$quote['discount']" :currency="$plan->currency" /></dd></div>
+                    @endif
+                    <div class="flex justify-between border-t border-slate-100 pt-2 text-base dark:border-white/[0.06]"><dt class="font-semibold">Amount to pay</dt><dd class="font-semibold" data-amount><x-ui.money :amount="$quote['amount']" :currency="$plan->currency" /></dd></div>
                 </dl>
+                <div class="mt-4" data-coupon>
+                    @if ($appliedCoupon)
+                        <p class="flex items-center justify-between gap-2 text-sm"><span>Coupon <span class="font-mono font-medium">{{ $appliedCoupon }}</span> applied.</span><button type="button" wire:click="removeCoupon" class="text-xs font-medium text-slate-500 hover:underline">Remove</button></p>
+                    @else
+                        <form wire:submit="applyCoupon" class="flex gap-2">
+                            <label for="couponCode" class="sr-only">Coupon code</label>
+                            <input id="couponCode" type="text" wire:model="couponCode" placeholder="Coupon code" autocomplete="off" class="min-w-0 flex-1 rounded-xl border-slate-300 text-sm uppercase dark:border-white/10 dark:bg-surface-850 dark:text-white">
+                            <x-ui.button type="submit" variant="secondary" size="sm">Apply</x-ui.button>
+                        </form>
+                    @endif
+                    @error('coupon')<p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>@enderror
+                </div>
                 <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">{{ $instructions }}</p>
             </x-ui.card>
 

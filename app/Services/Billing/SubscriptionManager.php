@@ -7,12 +7,18 @@ use App\Enums\InvoiceStatus;
 use App\Enums\PaymentRequestStatus;
 use App\Enums\SubscriptionPlan;
 use App\Enums\SubscriptionStatus;
+use App\Models\Coupon;
 use App\Models\Invoice;
 use App\Models\PaymentRequest;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Notifications\PaymentApproved;
+use App\Notifications\PaymentRejected;
+use App\Notifications\PlanExpired;
 use App\Services\ActivityLogger;
+use App\Services\Growth\CouponService;
+use App\Services\Growth\ReferralService;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
@@ -30,7 +36,11 @@ class SubscriptionManager
 {
     public const PROVIDER_COMPLIMENTARY = 'complimentary';
 
-    public function __construct(private readonly ActivityLogger $logger) {}
+    public function __construct(
+        private readonly ActivityLogger $logger,
+        private readonly CouponService $coupons,
+        private readonly ReferralService $referrals,
+    ) {}
 
     public function currentPlan(User $user): Plan
     {
@@ -60,7 +70,12 @@ class SubscriptionManager
                 provider: 'offline',
                 reference: $locked->public_id,
                 description: sprintf('%s plan, %s (%s %s)', $plan->name, strtolower($locked->billing_cycle->label()), $locked->methodLabel(), $locked->reference),
+                listPrice: $locked->list_price !== null ? (string) $locked->list_price : null,
+                discount: (string) ($locked->discount ?? '0.00'),
+                couponCode: $locked->coupon_id ? Coupon::query()->whereKey($locked->coupon_id)->value('code') : null,
             );
+            $this->coupons->redeem($locked, $invoice);
+            $this->referrals->recordCommission($invoice);
 
             $locked->forceFill([
                 'status' => PaymentRequestStatus::Approved,
@@ -74,6 +89,7 @@ class SubscriptionManager
             $this->logger->log('admin.payment_approved', $admin, $locked, [
                 'user_id' => $user->getKey(), 'invoice' => $invoice->number, 'amount' => (string) $invoice->total, 'currency' => $invoice->currency,
             ]);
+            $user->notify(new PaymentApproved($invoice));
 
             return $invoice;
         });
@@ -94,7 +110,9 @@ class SubscriptionManager
                 'reviewed_at' => now(),
                 'admin_note' => $reason,
             ])->save();
+            $this->coupons->release($locked);
             $this->logger->log('admin.payment_rejected', $admin, $locked, ['user_id' => $locked->user_id, 'reason' => $reason]);
+            User::query()->find($locked->user_id)?->notify(new PaymentRejected($locked));
         });
     }
 
@@ -111,8 +129,11 @@ class SubscriptionManager
         string $provider,
         string $reference,
         string $description,
+        ?string $listPrice = null,
+        string $discount = '0.00',
+        ?string $couponCode = null,
     ): Invoice {
-        return DB::transaction(function () use ($user, $plan, $cycle, $amount, $currency, $provider, $reference, $description) {
+        return DB::transaction(function () use ($user, $plan, $cycle, $amount, $currency, $provider, $reference, $description, $listPrice, $discount, $couponCode) {
             $current = Subscription::query()->ownedBy($user)
                 ->whereIn('status', [SubscriptionStatus::Active->value, SubscriptionStatus::PastDue->value])
                 ->where('plan', $plan->slug)
@@ -157,7 +178,9 @@ class SubscriptionManager
                 'status' => InvoiceStatus::Paid,
                 'plan' => $plan->slugEnum(),
                 'billing_cycle' => $cycle,
-                'subtotal' => $amount,
+                'subtotal' => $listPrice ?? $amount,
+                'discount' => $discount,
+                'coupon_code' => $couponCode,
                 'tax' => '0.00',
                 'total' => $amount,
                 'currency' => $currency,
@@ -240,7 +263,9 @@ class SubscriptionManager
             ->each(function (Subscription $subscription) use (&$count) {
                 DB::transaction(function () use ($subscription) {
                     $subscription->forceFill(['status' => SubscriptionStatus::Expired])->save();
-                    $this->ensureFree(User::query()->findOrFail($subscription->user_id));
+                    $user = User::query()->findOrFail($subscription->user_id);
+                    $this->ensureFree($user);
+                    $user->notify(new PlanExpired($subscription));
                 });
                 $count++;
             });

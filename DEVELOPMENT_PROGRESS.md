@@ -236,10 +236,29 @@ Workflow: phase by phase; each phase starts only on an explicit command.
 - 329 tests passing on SQLite and MariaDB (23 new: analyzer numbers worked out by hand, insights, AI flow with a fake model including limits, rejected numbers and promises, provider errors, pages, tenancy, and the Anthropic driver against a mocked HTTP transport).
 - Browser check on desktop (dark) and mobile (light): coach page, report generation through the real queue worker, report page; no horizontal overflow, no console errors. Without an API key the report shows the findings-only notice as designed.
 
+## Phase 12: Commercial launch and growth ✅ Completed (2026-11-29)
+
+### Delivered
+
+- [x] Public landing page (`/`) and pricing page (`/pricing`) with plan prices from the database, FAQ and risk warning; mobile menu; no fake statistics or profit promises.
+- [x] Coupons: admin management, checkout code entry with exact discount maths, reserve / redeem / release lifecycle tied to the offline payment review, discount on the invoice.
+- [x] Referral programme: personal link and cookie, attribution at registration, commissions created only from admin-approved paid invoices, hold period, admin approval, void and manual payout with reference.
+- [x] Support tickets for customers and staff, with priorities, first-response tracking and email notifications.
+- [x] Feedback and feature-request board with one vote per user, statuses and public admin responses.
+- [x] Email notifications for payments, renewal reminders (7 and 1 days, deduplicated, opt-out in profile), expiry, tickets, feedback and commissions.
+- [x] Business analytics: monthly sign-ups, activation, conversion, paying customers, churn, revenue and discounts per currency; funnel; MRR and ARPPU; coupon, referral, support and feedback stats.
+- [x] Docs: `docs/GROWTH.md`; DATABASE.md tables; `.env.example` referral settings.
+
+### Verification
+
+- 366 tests passing on SQLite and MariaDB (37 new in `tests/Feature/Growth`: coupon maths, limits and lifecycle; referral attribution, commission only on approval, window, hold, payout minimum, admin-only actions; ticket privacy and staff notifications; vote counts; renewal reminder timing, dedupe and skips; every email renders; analytics numbers worked out by hand; public pages and admin access).
+- Fixed during testing: feedback vote counts could stay stale when the same item was toggled from an older in-memory model.
+- Browser check on desktop (dark) and mobile (light): landing, pricing, referrals, support list and ticket, feedback, payment with coupon, profile emails setting, admin analytics, coupons, referrals, support and feedback; no horizontal overflow, no console errors.
+
 ## Remaining work (awaiting phase commands)
 
 Suggested order, to be confirmed by the product owner:
 
 - [ ] Optional Exness proprietary API connector (only if a read-only key scope is confirmed)
 - [ ] Risk manager (position sizing, daily/weekly loss limits, rule alerts)
-- [ ] Launch & growth system (Phase 12), final testing and deployment (Phase 10)
+- [ ] Final testing and deployment (Phase 10)

@@ -29,9 +29,16 @@ class PaymentRequest extends Model
             'billing_cycle' => BillingCycle::class,
             'status' => PaymentRequestStatus::class,
             'amount' => 'decimal:2',
+            'list_price' => 'decimal:2',
+            'discount' => 'decimal:2',
             'paid_on' => 'date',
             'reviewed_at' => 'datetime',
         ];
+    }
+
+    public function coupon(): BelongsTo
+    {
+        return $this->belongsTo(Coupon::class);
     }
 
     public function reviewer(): BelongsTo

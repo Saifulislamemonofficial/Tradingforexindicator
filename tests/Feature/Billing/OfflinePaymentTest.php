@@ -171,7 +171,7 @@ class OfflinePaymentTest extends TestCase
         $this->submit(['reference' => 'ABC12345'])->assertHasNoErrors();
         // Same ID again (any spacing/case), even from another user.
         $this->submit(['reference' => 'abc 12345'])->assertHasErrors(['reference']);
-        $this->user = User::factory()->create();
+        $this->user = User::factory()->create(['timezone' => 'Asia/Dhaka']);
         $this->submit(['reference' => 'ABC12345'])->assertHasErrors(['reference']);
 
         $this->submit(['reference' => '<script>'])->assertHasErrors(['reference']);

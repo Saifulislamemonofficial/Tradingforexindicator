@@ -29,10 +29,13 @@ class Profile extends Component
 
     public string $delete_password = '';
 
+    public bool $product_emails = true;
+
     public function mount(): void
     {
         $user = Auth::user();
         $this->fill($user->only(['name', 'email', 'timezone', 'base_currency']));
+        $this->product_emails = (bool) ($user->product_emails ?? true);
     }
 
     public function updateProfile(ActivityLogger $logger): void
@@ -68,6 +71,13 @@ class Profile extends Component
         }
 
         $this->dispatch('profile-saved');
+    }
+
+    public function updatedProductEmails(ActivityLogger $logger): void
+    {
+        $user = Auth::user();
+        $user->forceFill(['product_emails' => $this->product_emails])->save();
+        $logger->log('profile.email_preferences', $user, $user, ['product_emails' => $this->product_emails]);
     }
 
     public function deleteAccount(Logout $logout): void

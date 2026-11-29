@@ -3,6 +3,7 @@
 namespace App\Livewire\Auth;
 
 use App\Models\User;
+use App\Services\Growth\ReferralService;
 use App\Services\PlatformSettings;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
@@ -47,7 +48,7 @@ class Register extends Component
         abort_unless($settings->registrationOpen(), 403, 'Registration is closed.');
     }
 
-    public function register(PlatformSettings $settings): void
+    public function register(PlatformSettings $settings, ReferralService $referrals): void
     {
         abort_unless($settings->registrationOpen(), 403, 'Registration is closed.');
 
@@ -60,13 +61,15 @@ class Register extends Component
         $this->email = Str::lower(trim($this->email));
         $validated = $this->validate();
 
-        $user = DB::transaction(function () use ($validated) {
+        $user = DB::transaction(function () use ($validated, $referrals) {
             $user = User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'password' => $validated['password'],
                 'timezone' => $validated['timezone'],
             ]);
+
+            $referrals->attach($user, request()->cookie('tp_ref'));
 
             event(new Registered($user));
 
