@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Listeners\RecordAuthenticationActivity;
 use App\Services\Brokers\ConnectorRegistry;
+use App\Services\Coach\Contracts\CoachModel;
+use App\Services\Coach\Models\AnthropicCoachModel;
+use App\Services\Coach\Models\DisabledCoachModel;
 use App\Services\PlatformSettings;
 use App\Support\Navigation;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -23,6 +26,16 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(Navigation::class, fn () => Navigation::fromConfig());
         $this->app->singleton(ConnectorRegistry::class);
         $this->app->scoped(PlatformSettings::class);
+        $this->app->bind(CoachModel::class, fn () => match (config('tradepilot.ai.provider')) {
+            'anthropic' => new AnthropicCoachModel(
+                apiKey: config('tradepilot.ai.anthropic_key'),
+                model: (string) config('tradepilot.ai.model'),
+                effort: (string) config('tradepilot.ai.effort', 'medium'),
+                maxTokens: (int) config('tradepilot.ai.max_tokens', 16000),
+                timeout: (int) config('tradepilot.ai.timeout', 180),
+            ),
+            default => new DisabledCoachModel,
+        });
     }
 
     public function boot(): void

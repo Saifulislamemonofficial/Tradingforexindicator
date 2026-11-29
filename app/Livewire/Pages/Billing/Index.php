@@ -10,6 +10,7 @@ use App\Models\TradingAccount;
 use App\Services\Billing\BillingManager;
 use App\Services\Billing\Providers\OfflinePaymentProvider;
 use App\Services\Billing\SubscriptionManager;
+use App\Services\Coach\CoachService;
 use App\Services\PlatformSettings;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -35,7 +36,7 @@ class Index extends Component
         session()->flash('status', 'Payment request canceled.');
     }
 
-    public function render(SubscriptionManager $subscriptions, BillingManager $billing, PlatformSettings $settings)
+    public function render(SubscriptionManager $subscriptions, BillingManager $billing, PlatformSettings $settings, CoachService $coach)
     {
         $user = Auth::user();
         $cycle = BillingCycle::tryFrom($this->cycle) ?? BillingCycle::Monthly;
@@ -50,6 +51,7 @@ class Index extends Component
             'provider' => $provider,
             'usage' => [
                 'trading_accounts' => TradingAccount::query()->count(),
+                'ai_reviews_per_month' => $coach->usedThisMonth($user),
             ],
             'pending' => PaymentRequest::query()->whereIn('status', ['pending', 'rejected'])->latest()->limit(10)->get(),
             'invoices' => Invoice::query()->latest('paid_at')->limit(50)->get(),

@@ -56,6 +56,7 @@ In `local`/`testing` environments, `/styleguide` shows every reusable UI compone
 - [docs/BROKER_CONNECTORS.md](docs/BROKER_CONNECTORS.md): connector interface, MT5/CSV/Exness API rules
 - [docs/ANALYTICS.md](docs/ANALYTICS.md): dashboard metrics, charts and definitions
 - [docs/PSYCHOLOGY_AND_STRATEGIES.md](docs/PSYCHOLOGY_AND_STRATEGIES.md): psychology journal, strategy management and their statistics
+- [docs/AI_COACH.md](docs/AI_COACH.md): AI trading coach, grounding checks, usage limits and provider setup
 - [docs/BILLING.md](docs/BILLING.md): plans, limits, offline payments, invoices and the admin panel
 - [docs/IMPORT_EXPORT.md](docs/IMPORT_EXPORT.md): CSV import wizard, duplicate rules, exports and screenshots
 - [docs/MT5_SYNC.md](docs/MT5_SYNC.md): MT5 bridge API, deal normalisation, CSV import

@@ -43,6 +43,8 @@ users ─┬─< trading_accounts >── brokers (global catalogue)
 | `payment_requests` | Offline payment the customer reports: plan, cycle, amount (plan price at submission), method, normalised `reference`, sender, `paid_on`, private `proof_path`, status (pending/approved/rejected/canceled), reviewer, `invoice_id` | index (`method`, `reference`); one pending/approved request per method+reference (service rule, row lock) |
 | `invoices` | Billing history, written only for confirmed payments: `number` (TP-YYYY-NNNNNN), totals (DECIMAL), period, `paid_at`, provider + `provider_invoice_id` | `number` unique; unique (`provider`, `provider_invoice_id`) |
 | `platform_settings` | Key/value JSON: registration, support email, announcement, payment methods | `key` primary |
+| `coach_reports` | AI coach report per period: type (weekly/monthly), start/end, currency, status, `facts`/`insights`/`ai_output` JSON, `ai_status`, provider, model, tokens | unique (`user_id`, `period_type`, `period_start`, `currency`) |
+| `ai_usage` | One AI provider call: status (pending/success/failed/rejected), tokens. Only `success` counts towards `ai_reviews_per_month` | index (`user_id`, `created_at`) |
 | `activity_logs` | Security/audit events with IP and user agent | immutable; secrets redacted |
 
 ## Calculation rules

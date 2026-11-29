@@ -179,11 +179,37 @@ return [
     ],
 
     /*
-    | AI coach provider (configurable). Implemented in a later phase.
+    | AI trading coach. The coach always computes its findings from the user's
+    | own trades; the AI provider only writes the narrative around those
+    | numbers. provider: "anthropic" or "none" (findings only, no AI calls).
+    | The AI narrative counts against the plan's ai_reviews_per_month.
     */
     'ai' => [
         'provider' => env('TRADEPILOT_AI_PROVIDER', 'anthropic'),
-        'model' => env('TRADEPILOT_AI_MODEL'),
+        'model' => env('TRADEPILOT_AI_MODEL') ?: 'claude-opus-5-5',
+        'effort' => env('TRADEPILOT_AI_EFFORT', 'medium'),   // low | medium | high
+        'max_tokens' => (int) env('TRADEPILOT_AI_MAX_TOKENS', 16000),
+        'timeout' => (int) env('TRADEPILOT_AI_TIMEOUT', 180),  // seconds per request
+        'anthropic_key' => env('ANTHROPIC_API_KEY'),
+        // Report generations a user may start per hour (any plan).
+        'generations_per_hour' => (int) env('TRADEPILOT_AI_GENERATIONS_PER_HOUR', 10),
+    ],
+
+    /*
+    | Coach analysis thresholds.
+    */
+    'coach' => [
+        // A trade opened within this many minutes after a losing trade closed
+        // is checked for revenge trading.
+        'revenge_window_minutes' => 30,
+        // Without a max-trades-per-day risk rule, a day counts as overtrading
+        // above max(this floor, 2 × the median trades per active day).
+        'overtrading_floor' => 5,
+        // Fewer closed trades than this: findings are flagged as a small sample.
+        'min_sample' => 10,
+        // A group (session, strategy, symbol) needs this many trades to be
+        // named as best or worst.
+        'min_group_trades' => 3,
     ],
 
 ];

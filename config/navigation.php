@@ -41,7 +41,7 @@ return [
         'items' => [
             ['label' => 'Psychology', 'route' => 'psychology', 'icon' => 'face-smile', 'phase' => 7],
             ['label' => 'Risk Manager', 'route' => null, 'icon' => 'shield-check', 'phase' => null],
-            ['label' => 'AI Coach', 'route' => null, 'icon' => 'sparkles', 'phase' => null],
+            ['label' => 'AI Coach', 'route' => 'coach.index', 'icon' => 'sparkles', 'phase' => 11],
             ['label' => 'Reports', 'route' => 'reports.index', 'icon' => 'document-chart-bar', 'phase' => 8],
         ],
     ],

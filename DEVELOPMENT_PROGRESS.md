@@ -218,10 +218,28 @@ Workflow: phase by phase; each phase starts only on an explicit command.
 - 306 tests passing on SQLite and MariaDB (14 new: offline payment flow with exact amounts, periods and month-end handling, renewal/upgrade, duplicates and validation, cancel, expiry with grace; admin access and password confirmation, approve/reject queue, exact revenue/MRR/plan-mix figures and CSV export, plan editing and limit enforcement, suspension, complimentary plans, platform settings).
 - Browser check on desktop (dark) and mobile (light): billing, payment page and submission, admin password confirmation, overview, payments approval, users, user page, subscriptions, plans editor, revenue, settings; no horizontal overflow, no console errors.
 
+## Phase 11: AI trading coach ✅ Completed (2026-11-29)
+
+### Delivered
+
+- [x] Weekly and monthly coach reports per account currency, from the user's own closed trades (`/coach`, `/coach/{report}`).
+- [x] Analysis (`CoachAnalyzer`): summary and change versus the previous period, streaks, recurring mistakes, plan adherence, strategy / session / symbol / weekday performance, overtrading (risk rule or typical day), revenge trading (trades within 30 minutes of a loss, larger volume), trades without a stop loss, journal coverage.
+- [x] Rule-based findings and actionable suggestions that work on every plan and without an AI key.
+- [x] Configurable AI provider (`CoachModel` interface; Anthropic driver on the official PHP SDK with structured output; `none` driver). Only computed facts are sent.
+- [x] Guard against fabrication: every number in the AI text must exist in the facts, profit promises are rejected, one retry, then fallback to the rule-based findings.
+- [x] Usage limits: plan `ai_reviews_per_month` counted per calendar month with row-locked reservations (failed or rejected calls not counted), 10 generations per hour, usage shown on `/coach` and `/billing`.
+- [x] Queued generation with a polling loading state, failure state, regenerate and delete.
+- [x] Docs: `docs/AI_COACH.md`; `.env.example` AI settings.
+
+### Verification
+
+- 329 tests passing on SQLite and MariaDB (23 new: analyzer numbers worked out by hand, insights, AI flow with a fake model including limits, rejected numbers and promises, provider errors, pages, tenancy, and the Anthropic driver against a mocked HTTP transport).
+- Browser check on desktop (dark) and mobile (light): coach page, report generation through the real queue worker, report page; no horizontal overflow, no console errors. Without an API key the report shows the findings-only notice as designed.
+
 ## Remaining work (awaiting phase commands)
 
 Suggested order, to be confirmed by the product owner:
 
 - [ ] Optional Exness proprietary API connector (only if a read-only key scope is confirmed)
 - [ ] Risk manager (position sizing, daily/weekly loss limits, rule alerts)
-- [ ] AI trading coach (Phase 11), launch & growth system (Phase 12), final testing and deployment (Phase 10)
+- [ ] Launch & growth system (Phase 12), final testing and deployment (Phase 10)

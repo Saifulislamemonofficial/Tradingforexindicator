@@ -18,6 +18,7 @@ use App\Livewire\Auth\ResetPassword;
 use App\Livewire\Auth\VerifyEmail;
 use App\Livewire\Pages\Accounts;
 use App\Livewire\Pages\Billing;
+use App\Livewire\Pages\Coach;
 use App\Livewire\Pages\Dashboard;
 use App\Livewire\Pages\Imports;
 use App\Livewire\Pages\Instruments;
@@ -75,6 +76,8 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('/journal/{trade}/edit', Journal\Edit::class)->name('journal.edit');
     Route::get('/journal/{trade}/review', Journal\Review::class)->name('journal.review');
     Route::get('/psychology', Psychology::class)->name('psychology');
+    Route::get('/coach', Coach\Index::class)->name('coach.index');
+    Route::get('/coach/{report}', Coach\Show::class)->name('coach.show');
     Route::get('/strategies', Strategies\Index::class)->name('strategies.index');
     Route::get('/strategies/create', Strategies\Create::class)->name('strategies.create');
     Route::get('/strategies/{strategy}', Strategies\Show::class)->name('strategies.show');
