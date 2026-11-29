@@ -85,7 +85,7 @@ class Index extends Component
         return view('livewire.pages.accounts.index', [
             'accounts' => $accounts,
             'canCreate' => Auth::user()->can('create', TradingAccount::class),
-            'limit' => Auth::user()->subscription?->limit('trading_accounts'),
+            'limit' => Auth::user()->planLimit('trading_accounts'),
         ]);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Enums\SubscriptionPlan;
 use App\Enums\SubscriptionStatus;
+use App\Models\Plan;
 use App\Models\RiskSetting;
 use App\Models\Subscription;
 use App\Models\User;
@@ -22,8 +23,8 @@ class ProvisionNewUser
                 $subscription = new Subscription([
                     'plan' => SubscriptionPlan::Free,
                     'status' => SubscriptionStatus::Active,
-                    'price' => config('tradepilot.plans.free.price.monthly'),
-                    'currency' => 'USD',
+                    'price' => '0.00',
+                    'currency' => Plan::forSlug(SubscriptionPlan::Free)?->currency ?? 'USD',
                     'current_period_start' => now(),
                 ]);
                 $subscription->user_id = $user->getKey();

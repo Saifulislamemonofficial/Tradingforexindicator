@@ -4,22 +4,23 @@ namespace Database\Seeders;
 
 use App\Actions\ProvisionNewUser;
 use App\Enums\AccountType;
+use App\Enums\BillingCycle;
 use App\Enums\ConnectionStatus;
 use App\Enums\ConnectorType;
 use App\Enums\MarketSession;
 use App\Enums\NoteType;
+use App\Enums\PaymentRequestStatus;
 use App\Enums\Platform;
 use App\Enums\ScreenshotType;
-use App\Enums\SubscriptionPlan;
-use App\Enums\SubscriptionStatus;
 use App\Enums\TradeDirection;
 use App\Enums\TradeSource;
 use App\Enums\TradeStatus;
 use App\Models\ActivityLog;
 use App\Models\Broker;
 use App\Models\Instrument;
+use App\Models\PaymentRequest;
+use App\Models\Plan;
 use App\Models\RiskSetting;
-use App\Models\Subscription;
 use App\Models\Trade;
 use App\Models\TradeScreenshot;
 use App\Models\TradingAccount;
@@ -27,6 +28,8 @@ use App\Models\TradingNote;
 use App\Models\TradingSession;
 use App\Models\TradingStrategy;
 use App\Models\User;
+use App\Services\Billing\SubscriptionManager;
+use App\Services\PlatformSettings;
 use App\Support\Decimal;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -48,6 +51,8 @@ class DemoDataSeeder extends Seeder
 {
     public const DEMO_EMAIL = 'demo@tradepilot.test';
 
+    public const ADMIN_EMAIL = 'admin@tradepilot.test';
+
     public const DEMO_PASSWORD = 'DemoTrader2026';
 
     public function run(ProvisionNewUser $provision): void
@@ -56,16 +61,58 @@ class DemoDataSeeder extends Seeder
         fake()->seed(2026);
 
         DB::transaction(function () use ($provision) {
-            $demo = $this->seedUser('Rahim Ahmed', self::DEMO_EMAIL, 'Asia/Dhaka', $provision, pro: true);
+            $admin = $this->seedUser('Platform Admin', self::ADMIN_EMAIL, 'Asia/Dhaka', $provision);
+            $admin->forceFill(['is_admin' => true])->save();
+            $this->seedBillingSettings();
+
+            $demo = $this->seedUser('Rahim Ahmed', self::DEMO_EMAIL, 'Asia/Dhaka', $provision);
             $this->seedTradingData($demo, tradeDays: 45);
+            // Pro plan bought through the real offline flow: request, then admin approval.
+            $this->seedPayment($demo, $admin, 'pro', 'monthly', 'bkash', 'DEMO8K2L5Q1X', approve: true);
 
             // A second tenant, so isolation can be checked by logging in as each.
             $other = $this->seedUser('Sarah Collins', 'sarah@tradepilot.test', 'Europe/London', $provision);
             $this->seedTradingData($other, tradeDays: 12, xm: false);
+            // A payment waiting in the admin queue.
+            $this->seedPayment($other, $admin, 'premium', 'yearly', 'bank', 'DEMO-BANK-20261128', approve: false);
         });
     }
 
-    private function seedUser(string $name, string $email, string $timezone, ProvisionNewUser $provision, bool $pro = false): User
+    /**
+     * Demo payment methods (local only). Real numbers are entered by the
+     * owner in /admin/settings.
+     */
+    private function seedBillingSettings(): void
+    {
+        $settings = app(PlatformSettings::class);
+        $methods = PlatformSettings::defaults()['payment_methods'];
+        $methods[0]['account'] = '01700-000000 (demo number)';
+        $methods[0]['enabled'] = true;
+        $methods[2]['account'] = 'Demo Bank · TradePilot Ltd · 0000000000 (demo)';
+        $methods[2]['enabled'] = true;
+        $settings->set('payment_methods', $methods);
+        $settings->set('support_email', 'support@tradepilot.test');
+    }
+
+    private function seedPayment(User $user, User $admin, string $plan, string $cycle, string $method, string $reference, bool $approve): void
+    {
+        $model = Plan::forSlug($plan);
+        $request = new PaymentRequest([
+            'plan' => $plan, 'billing_cycle' => $cycle, 'method' => $method, 'reference' => $reference,
+            'paid_on' => now()->subDay()->toDateString(),
+        ]);
+        $request->user_id = $user->id;
+        $request->amount = $model->price(BillingCycle::from($cycle));
+        $request->currency = $model->currency;
+        $request->status = PaymentRequestStatus::Pending;
+        $request->save();
+
+        if ($approve) {
+            app(SubscriptionManager::class)->approve($request, $admin, 'Found in bKash statement (demo).');
+        }
+    }
+
+    private function seedUser(string $name, string $email, string $timezone, ProvisionNewUser $provision): User
     {
         $user = User::query()->firstOrNew(['email' => $email]);
         $user->fill(['name' => $name, 'password' => self::DEMO_PASSWORD, 'timezone' => $timezone, 'base_currency' => 'USD']);
@@ -73,21 +120,6 @@ class DemoDataSeeder extends Seeder
         $user->save();
 
         $provision->handle($user);
-
-        if ($pro) {
-            Subscription::query()->ownedBy($user)->update(['status' => SubscriptionStatus::Canceled->value, 'canceled_at' => now()->subMonth()]);
-            $subscription = new Subscription([
-                'plan' => SubscriptionPlan::Pro,
-                'status' => SubscriptionStatus::Active,
-                'billing_cycle' => 'monthly',
-                'price' => config('tradepilot.plans.pro.price.monthly'),
-                'currency' => 'USD',
-                'current_period_start' => now()->startOfMonth(),
-                'current_period_end' => now()->startOfMonth()->addMonth(),
-            ]);
-            $subscription->user_id = $user->id;
-            $subscription->save();
-        }
 
         return $user;
     }

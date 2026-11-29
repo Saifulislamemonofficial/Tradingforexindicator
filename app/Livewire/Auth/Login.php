@@ -38,6 +38,13 @@ class Login extends Component
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
 
+        if (Auth::user()->isSuspended()) {
+            Auth::logout();
+            $this->reset('password');
+
+            throw ValidationException::withMessages(['email' => 'This account has been suspended. Please contact support.']);
+        }
+
         RateLimiter::clear($this->throttleKey());
         session()->regenerate();
 

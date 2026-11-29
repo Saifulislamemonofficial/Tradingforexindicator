@@ -124,25 +124,58 @@ return [
     ],
 
     /*
-    | SaaS plans. Prices are DECIMAL strings; limits of null mean unlimited.
-    | Every new user starts on the Free plan.
+    | SaaS plans. These are the DEFAULTS used to create the `plans` table rows
+    | (PlanSeeder / migration); after that, prices and limits are edited by an
+    | admin in /admin/plans and the database wins. Prices are DECIMAL strings;
+    | a limit of null means unlimited. Every new user starts on Free.
     */
     'plans' => [
         'free' => [
             'name' => 'Free',
+            'description' => 'Journal one account and learn the basics.',
             'price' => ['monthly' => '0.00', 'yearly' => '0.00'],
             'limits' => ['trading_accounts' => 1, 'screenshots_per_trade' => 2, 'ai_reviews_per_month' => 0],
+            'features' => ['1 trading account', 'Manual journal and CSV import', 'Performance dashboard', '2 screenshots per trade'],
         ],
         'pro' => [
             'name' => 'Pro',
+            'description' => 'For active traders with several accounts.',
             'price' => ['monthly' => '19.00', 'yearly' => '190.00'],
             'limits' => ['trading_accounts' => 5, 'screenshots_per_trade' => 10, 'ai_reviews_per_month' => 50],
+            'features' => ['5 trading accounts', 'MT5 auto-sync', 'Excel and PDF reports', '10 screenshots per trade', '50 AI reviews a month'],
         ],
-        'elite' => [
-            'name' => 'Elite',
+        'premium' => [
+            'name' => 'Premium',
+            'description' => 'Unlimited accounts and AI coaching.',
             'price' => ['monthly' => '49.00', 'yearly' => '490.00'],
             'limits' => ['trading_accounts' => null, 'screenshots_per_trade' => 25, 'ai_reviews_per_month' => null],
+            'features' => ['Unlimited trading accounts', 'Everything in Pro', '25 screenshots per trade', 'Unlimited AI reviews'],
         ],
+    ],
+
+    /*
+    | Limit keys an admin can configure, with labels for the UI.
+    */
+    'plan_limits' => [
+        'trading_accounts' => 'Trading accounts',
+        'screenshots_per_trade' => 'Screenshots per trade',
+        'ai_reviews_per_month' => 'AI reviews per month',
+    ],
+
+    /*
+    | Billing. The active provider is "offline": the customer pays by bKash,
+    | Nagad, bank transfer etc. and submits the transaction reference; an
+    | admin verifies it and approves. Nothing is ever confirmed
+    | automatically. Online providers can be added as drivers later
+    | (see docs/BILLING.md). Payment methods and their instructions are
+    | platform settings edited in /admin/settings.
+    */
+    'billing' => [
+        'provider' => env('BILLING_PROVIDER', 'offline'),
+        // Days a paid plan keeps working after its period ends, before it
+        // falls back to Free (gives time to renew).
+        'grace_days' => (int) env('BILLING_GRACE_DAYS', 3),
+        'proof_max_kb' => 5120,
     ],
 
     /*

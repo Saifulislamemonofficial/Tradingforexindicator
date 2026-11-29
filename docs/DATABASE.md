@@ -16,6 +16,8 @@ users ─┬─< trading_accounts >── brokers (global catalogue)
        ├─< trading_notes (standalone or linked to trade/session)
        ├─< risk_settings (one default row with trading_account_id = NULL)
        ├─< subscriptions (current = latest active/trialing)
+       ├─< payment_requests (offline payments) ──> invoices
+       ├─< invoices (billing history)
        └─< activity_logs (append-only audit trail)
 ```
 
@@ -23,7 +25,7 @@ users ─┬─< trading_accounts >── brokers (global catalogue)
 
 | Table | Purpose | Key constraints |
 |---|---|---|
-| `users` | Accounts + profile (timezone, base currency, theme, `is_admin`, last login) | `email` unique |
+| `users` | Accounts + profile (timezone, base currency, theme, `is_admin`, `suspended_at`/`suspension_reason`, last login) | `email` unique |
 | `brokers` | Exness, XM, Other MT5. Capability flags `supports_mt5`, `supports_proprietary_api`, `supports_csv` | `slug` unique; `RESTRICT` delete while accounts use it |
 | `trading_accounts` | Broker account: number, server, platform, connector, type, currency, leverage, balances, hashed sync token | unique (`user_id`, `broker_id`, `account_number`, `server`); `sync_token_hash` unique; soft deletes; **no password column** |
 | `trades` | Positions: ticket, symbol, direction, volume, prices, SL/TP, times, commission, swap, profit, `net_profit`, risk, rating, emotion, tags; journal fields `instrument_id`, `asset_class`, `conversion_rate`, `r_multiple`, `pips`, `entry_reason`, `exit_reason`, `mistakes`, `lessons_learned`, `personal_notes`; psychology fields `emotion_after`, `confidence` (1–10), `followed_plan`, `mistake_tags` (JSON) | **unique (`trading_account_id`, `broker_ticket`)** for sync duplicate prevention; indexes on (`user_id`, `closed_at`/`symbol`/`status`) |
@@ -36,7 +38,11 @@ users ─┬─< trading_accounts >── brokers (global catalogue)
 | `trading_sessions` | A sitting at the charts: plan, review, mood, discipline | index (`user_id`, `session_date`) |
 | `trading_notes` | Lessons, mistakes, ideas, reviews | trade FK cascade, session FK set null |
 | `risk_settings` | Risk % per trade, daily/weekly loss, drawdown, max trades, min R:R | one default per user (model rule) + unique (`user_id`, `trading_account_id`) |
-| `subscriptions` | Plan (free/pro/elite), status, cycle, price, period, provider ids | `provider_subscription_id` unique |
+| `plans` | Free / Pro / Premium: prices (monthly, yearly, currency), `limits` JSON (null = unlimited), features, `is_active`. Defaults from `config/tradepilot.php`, edited in /admin/plans | `slug` unique |
+| `subscriptions` | Plan (free/pro/premium), status, cycle, price paid, period, `provider` (null = Free, `offline`, `complimentary`), `granted_by`, `notes` | index (`status`, `plan`); `provider_subscription_id` unique |
+| `payment_requests` | Offline payment the customer reports: plan, cycle, amount (plan price at submission), method, normalised `reference`, sender, `paid_on`, private `proof_path`, status (pending/approved/rejected/canceled), reviewer, `invoice_id` | index (`method`, `reference`); one pending/approved request per method+reference (service rule, row lock) |
+| `invoices` | Billing history, written only for confirmed payments: `number` (TP-YYYY-NNNNNN), totals (DECIMAL), period, `paid_at`, provider + `provider_invoice_id` | `number` unique; unique (`provider`, `provider_invoice_id`) |
+| `platform_settings` | Key/value JSON: registration, support email, announcement, payment methods | `key` primary |
 | `activity_logs` | Security/audit events with IP and user agent | immutable; secrets redacted |
 
 ## Calculation rules
@@ -51,4 +57,4 @@ php artisan migrate:fresh --seed
 ```
 
 - `BrokerSeeder` (all environments, idempotent).
-- `DemoDataSeeder` (never in production): `demo@tradepilot.test` / `DemoTrader2026` (Pro plan, Exness live + XM demo, ~90 trades over 45 sessions, notes, screenshots, risk rules) and `sarah@tradepilot.test` / `DemoTrader2026` (Free plan) for isolation checks. Trade P&L is derived from price move × contract size × lots.
+- `DemoDataSeeder` (never in production): `admin@tradepilot.test` / `DemoTrader2026` (administrator), `demo@tradepilot.test` / `DemoTrader2026` (Pro plan bought through an approved offline payment, Exness live + XM demo, ~90 trades over 45 sessions, notes, screenshots, risk rules) and `sarah@tradepilot.test` / `DemoTrader2026` (Free plan, one payment waiting in the admin queue) for isolation checks. Trade P&L is derived from price move × contract size × lots.

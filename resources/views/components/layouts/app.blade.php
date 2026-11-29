@@ -39,6 +39,11 @@
     <div class="flex min-h-full flex-col lg:pl-64">
         @include('components.layouts.partials.topbar', ['title' => $title])
 
+        @php($announcement = app(\App\Services\PlatformSettings::class)->get('announcement'))
+        @if (filled($announcement))
+            <div class="border-b border-brand-200 bg-brand-50 px-4 py-2 text-center text-sm text-brand-900 sm:px-6 lg:px-8 dark:border-brand-400/20 dark:bg-brand-500/10 dark:text-brand-100" role="status" data-announcement>{{ $announcement }}</div>
+        @endif
+
         <main id="main" class="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             <div class="mx-auto w-full max-w-7xl">
                 {{ $slot }}

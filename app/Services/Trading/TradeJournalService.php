@@ -147,7 +147,7 @@ class TradeJournalService
 
     public function storeScreenshot(User $user, Trade $trade, UploadedFile $file, string $type = 'before', ?string $caption = null): TradeScreenshot
     {
-        $limit = $user->subscription?->limit('screenshots_per_trade') ?? config('tradepilot.plans.free.limits.screenshots_per_trade');
+        $limit = $user->planLimit('screenshots_per_trade');
         if ($limit !== null && $trade->screenshots()->count() >= $limit) {
             throw ValidationException::withMessages(['screenshots' => "Your plan allows {$limit} screenshots per trade."]);
         }

@@ -8,10 +8,12 @@ use App\Enums\SubscriptionStatus;
 use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * SaaS subscription. Payment provider integration comes later; for now
- * subscriptions are created internally (every new user gets Free).
+ * SaaS subscription. Every new user gets Free; paid plans are activated only
+ * by App\Services\Billing\SubscriptionManager after a confirmed payment.
+ * `provider` is null (Free), "offline" or "complimentary" (granted by an admin).
  */
 class Subscription extends Model
 {
@@ -44,10 +46,33 @@ class Subscription extends Model
     }
 
     /**
-     * Plan limit from config/tradepilot.php, e.g. limit('trading_accounts').
+     * Plan limit from the plans table (admin-configurable), e.g.
+     * limit('trading_accounts'). Null means unlimited.
      */
     public function limit(string $key): ?int
     {
-        return config("tradepilot.plans.{$this->plan->value}.limits.{$key}");
+        $plan = Plan::forSlug($this->plan);
+
+        return $plan ? $plan->limit($key) : config("tradepilot.plans.{$this->plan->value}.limits.{$key}");
+    }
+
+    public function planModel(): ?Plan
+    {
+        return Plan::forSlug($this->plan);
+    }
+
+    public function isComplimentary(): bool
+    {
+        return $this->provider === 'complimentary';
+    }
+
+    public function isPaid(): bool
+    {
+        return $this->plan !== SubscriptionPlan::Free && ! $this->isComplimentary();
+    }
+
+    public function grantedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'granted_by');
     }
 }

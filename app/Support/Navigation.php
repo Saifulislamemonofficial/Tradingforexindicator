@@ -23,9 +23,11 @@ class Navigation
     /**
      * @return array<int, array{heading: string, items: array<int, array{label: string, icon: string, url: ?string, active: bool, available: bool}>}>
      */
-    public function sections(?string $currentRoute = null): array
+    public function sections(?string $currentRoute = null, ?bool $isAdmin = null): array
     {
         $currentRoute ??= Route::currentRouteName();
+        $isAdmin ??= (bool) auth()->user()?->is_admin;
+        $sections = array_values(array_filter($this->sections, fn (array $section) => empty($section['admin']) || $isAdmin));
 
         return array_map(fn (array $section) => [
             'heading' => $section['heading'],
@@ -33,7 +35,7 @@ class Navigation
                 fn (array $item) => $this->resolveItem($item, $currentRoute),
                 $section['items'],
             ),
-        ], $this->sections);
+        ], $sections);
     }
 
     /**

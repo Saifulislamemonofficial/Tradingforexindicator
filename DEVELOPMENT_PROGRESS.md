@@ -199,11 +199,29 @@ Workflow: phase by phase; each phase starts only on an explicit command.
 - 292 tests passing on SQLite and MariaDB (20 new: wizard mapping/preview/import with hand-checked totals, decimal commas and date formats, all duplicate types, re-import of an export, tenancy; CSV/XLSX/PDF exports and their totals, formula escaping, filters, isolation; screenshot upload limit, captions, delete, download, isolation).
 - Browser check on desktop (dark) and mobile (light): full wizard run, CSV/XLSX/PDF downloads, screenshot upload, gallery; no horizontal overflow and no console errors. Found and fixed a bug where the wizard's Continue button did nothing in the browser (action name clashed with Livewire's built-in `upload`).
 
+## Phase 9: SaaS plans, offline billing and admin panel ✅ Completed (2026-11-29)
+
+### Delivered
+
+- [x] Plans Free / Pro / Premium ("Elite" renamed) in a `plans` table: prices, currency, limits and features editable by admins; limits enforced from the database (`User::planLimit`).
+- [x] Subscription status (active / canceled / expired), manual renewal that extends from the current end date, grace period and hourly `tradepilot:expire-subscriptions` fallback to Free.
+- [x] Offline payments (owner's choice): customer pays by bKash / Nagad / bank, submits transaction ID (+ optional receipt); admin verifies and approves, which writes the paid invoice and activates the plan. Never automatic. Duplicate transaction IDs blocked across users, row locks, rate limits.
+- [x] Billing history: invoices (`TP-YYYY-NNNNNN`) on `/billing` with a printable receipt; pending/rejected payments with the reason.
+- [x] Payment provider architecture: `PaymentProvider` interface + `BillingManager`; rules for adding verified-webhook online providers later (`docs/BILLING.md`).
+- [x] Secure admin area (`/admin`): admin-only (404 for others), password re-confirmation, re-checked on every Livewire request, all actions audit-logged. Overview (users, paying customers, MRR, revenue, chart, plan mix), payments queue, users (suspend/restore, complimentary plans, end subscription), subscriptions, plans, revenue (+ CSV export), platform settings (registration, support email, announcement, payment methods).
+- [x] User suspension: signed out on next request, login and MT5 sync blocked, data kept.
+- [x] Fixed: `User::subscription` returned null when an admin looked at another user (tenant scope inside the relation).
+- [x] Docs: `docs/BILLING.md`; `docs/DATABASE.md` updated.
+
+### Verification
+
+- 306 tests passing on SQLite and MariaDB (14 new: offline payment flow with exact amounts, periods and month-end handling, renewal/upgrade, duplicates and validation, cancel, expiry with grace; admin access and password confirmation, approve/reject queue, exact revenue/MRR/plan-mix figures and CSV export, plan editing and limit enforcement, suspension, complimentary plans, platform settings).
+- Browser check on desktop (dark) and mobile (light): billing, payment page and submission, admin password confirmation, overview, payments approval, users, user page, subscriptions, plans editor, revenue, settings; no horizontal overflow, no console errors.
+
 ## Remaining work (awaiting phase commands)
 
 Suggested order, to be confirmed by the product owner:
 
 - [ ] Optional Exness proprietary API connector (only if a read-only key scope is confirmed)
 - [ ] Risk manager (position sizing, daily/weekly loss limits, rule alerts)
-- [ ] AI trading coach (configurable provider)
-- [ ] SaaS billing / plans, admin panel, production hardening
+- [ ] AI trading coach (Phase 11), launch & growth system (Phase 12), final testing and deployment (Phase 10)

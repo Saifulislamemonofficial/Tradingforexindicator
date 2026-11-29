@@ -49,7 +49,23 @@ return [
     [
         'heading' => 'Account',
         'items' => [
+            ['label' => 'Plan & billing', 'route' => 'billing.index', 'icon' => 'credit-card', 'phase' => 9],
             ['label' => 'Settings', 'route' => 'settings.profile', 'icon' => 'cog', 'phase' => 1],
+        ],
+    ],
+
+    // Shown only to administrators (`admin` => true).
+    [
+        'heading' => 'Admin',
+        'admin' => true,
+        'items' => [
+            ['label' => 'Overview', 'route' => 'admin.dashboard', 'icon' => 'shield-check', 'phase' => 9],
+            ['label' => 'Payments', 'route' => 'admin.payments.index', 'icon' => 'banknotes', 'phase' => 9],
+            ['label' => 'Users', 'route' => 'admin.users.index', 'icon' => 'users', 'phase' => 9],
+            ['label' => 'Subscriptions', 'route' => 'admin.subscriptions.index', 'icon' => 'credit-card', 'phase' => 9],
+            ['label' => 'Plans', 'route' => 'admin.plans', 'icon' => 'rectangle-stack', 'phase' => 9],
+            ['label' => 'Revenue', 'route' => 'admin.revenue', 'icon' => 'chart-bar', 'phase' => 9],
+            ['label' => 'Platform settings', 'route' => 'admin.settings', 'icon' => 'cog', 'phase' => 9],
         ],
     ],
 

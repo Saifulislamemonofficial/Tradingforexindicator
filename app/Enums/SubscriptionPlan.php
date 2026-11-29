@@ -7,7 +7,7 @@ enum SubscriptionPlan: string
 {
     case Free = 'free';
     case Pro = 'pro';
-    case Elite = 'elite';
+    case Premium = 'premium';
 
     /**
      * @return list<string>

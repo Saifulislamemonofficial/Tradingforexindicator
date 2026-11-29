@@ -48,7 +48,7 @@ class Show extends Component
             'uploadCaption' => ['nullable', 'string', 'max:255'],
         ], ['uploads.required' => 'Choose at least one image.']);
 
-        $limit = Auth::user()->subscription?->limit('screenshots_per_trade') ?? config('tradepilot.plans.free.limits.screenshots_per_trade');
+        $limit = Auth::user()->planLimit('screenshots_per_trade');
         if ($limit !== null && $this->trade->screenshots()->count() + count($this->uploads) > $limit) {
             $this->addError('uploads', "Your plan allows {$limit} screenshots per trade.");
 
@@ -98,7 +98,7 @@ class Show extends Component
         return view('livewire.pages.journal.show', [
             'screenshots' => $this->trade->screenshots()->orderBy('id')->get(),
             'screenshotTypes' => ScreenshotType::cases(),
-            'screenshotLimit' => Auth::user()->subscription?->limit('screenshots_per_trade') ?? config('tradepilot.plans.free.limits.screenshots_per_trade'),
+            'screenshotLimit' => Auth::user()->planLimit('screenshots_per_trade'),
         ]);
     }
 }

@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Listeners\RecordAuthenticationActivity;
 use App\Services\Brokers\ConnectorRegistry;
+use App\Services\PlatformSettings;
 use App\Support\Navigation;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +14,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -19,10 +22,12 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(Navigation::class, fn () => Navigation::fromConfig());
         $this->app->singleton(ConnectorRegistry::class);
+        $this->app->scoped(PlatformSettings::class);
     }
 
     public function boot(): void
     {
+        Livewire::addPersistentMiddleware([EnsureUserIsAdmin::class]);
         // Catch lazy loading, silently discarded attributes and missing
         // attributes during development and tests.
         Model::shouldBeStrict(! $this->app->isProduction());
@@ -37,6 +42,7 @@ class AppServiceProvider extends ServiceProvider
 
         // MT5 bridge: coarse per-IP limit before authentication (slows token guessing)...
         // Report generation is heavier than a page view.
+        RateLimiter::for('payments', fn (Request $request) => Limit::perHour(10)->by('user:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('exports', fn (Request $request) => Limit::perMinute(20)->by('user:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         RateLimiter::for('mt5-bridge-ip', fn (Request $request) => Limit::perMinute(120)->by('ip:'.$request->ip()));

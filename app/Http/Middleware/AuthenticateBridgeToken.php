@@ -26,7 +26,7 @@ class AuthenticateBridgeToken
             ? TradingAccount::findBySyncToken($token)
             : null;
 
-        if ($account === null || $account->connector !== ConnectorType::Mt5 || ! $account->is_active) {
+        if ($account === null || $account->connector !== ConnectorType::Mt5 || ! $account->is_active || $account->user?->isSuspended()) {
             return response()->json(['message' => 'Invalid or revoked bridge token.'], 401);
         }
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\SubscriptionStatus;
+use App\Models\Scopes\OwnedByAuthenticatedUserScope;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -46,6 +47,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'suspended_at' => 'datetime',
         ];
     }
 
@@ -99,18 +101,51 @@ class User extends Authenticatable implements MustVerifyEmail
 
     /**
      * The current subscription: the latest one that is active or trialing.
+     * The relation is already limited to this user, so the auth-based tenant
+     * scope is removed; otherwise an admin looking at another user would
+     * get null.
      */
     public function subscription(): HasOne
     {
-        return $this->hasOne(Subscription::class)->ofMany(
-            ['id' => 'max'],
-            fn ($q) => $q->whereIn('status', [SubscriptionStatus::Active->value, SubscriptionStatus::Trialing->value]),
-        );
+        return $this->hasOne(Subscription::class)
+            ->withoutGlobalScope(OwnedByAuthenticatedUserScope::class)
+            ->whereIn('status', [SubscriptionStatus::Active->value, SubscriptionStatus::Trialing->value])
+            ->orderByDesc('id');
     }
 
     public function activityLogs(): HasMany
     {
         return $this->hasMany(ActivityLog::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    public function paymentRequests(): HasMany
+    {
+        return $this->hasMany(PaymentRequest::class);
+    }
+
+    public function isSuspended(): bool
+    {
+        // Raw attribute: freshly created models do not carry the column yet.
+        return ($this->attributes['suspended_at'] ?? null) !== null;
+    }
+
+    /**
+     * Limit of the user's current plan; null means unlimited.
+     */
+    public function planLimit(string $key): ?int
+    {
+        $subscription = $this->subscription;
+        if ($subscription) {
+            return $subscription->limit($key);
+        }
+        $free = Plan::forSlug('free');
+
+        return $free ? $free->limit($key) : config("tradepilot.plans.free.limits.{$key}");
     }
 
     public function initials(): string

@@ -3,6 +3,7 @@
 namespace App\Livewire\Auth;
 
 use App\Models\User;
+use App\Services\PlatformSettings;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -41,8 +42,15 @@ class Register extends Component
         ];
     }
 
-    public function register(): void
+    public function mount(PlatformSettings $settings): void
     {
+        abort_unless($settings->registrationOpen(), 403, 'Registration is closed.');
+    }
+
+    public function register(PlatformSettings $settings): void
+    {
+        abort_unless($settings->registrationOpen(), 403, 'Registration is closed.');
+
         $key = 'register|'.request()->ip();
         if (RateLimiter::tooManyAttempts($key, 10)) {
             throw ValidationException::withMessages(['email' => __('auth.throttle', ['seconds' => RateLimiter::availableIn($key), 'minutes' => 1])]);

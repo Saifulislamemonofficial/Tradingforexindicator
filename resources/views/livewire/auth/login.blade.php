@@ -5,6 +5,9 @@
     @if (session('status'))
         <x-ui.alert type="success" class="mt-5">{{ session('status') }}</x-ui.alert>
     @endif
+    @if (session('suspended'))
+        <x-ui.alert type="danger" class="mt-5">{{ session('suspended') }}</x-ui.alert>
+    @endif
 
     <form wire:submit="login" class="mt-6 space-y-4">
         <x-ui.input label="Email" name="email" type="email" autocomplete="email" required autofocus />
@@ -21,8 +24,10 @@
         <x-ui.button type="submit" class="w-full" wire:loading.attr="disabled">Log in</x-ui.button>
     </form>
 
+    @if (app(\App\Services\PlatformSettings::class)->registrationOpen())
     <p class="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
         New to {{ config('tradepilot.name') }}?
         <a href="{{ route('register') }}" wire:navigate class="font-medium text-brand-600 hover:text-brand-700 dark:text-brand-300">Create an account</a>
     </p>
+    @endif
 </div>

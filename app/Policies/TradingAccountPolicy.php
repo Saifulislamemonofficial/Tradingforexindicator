@@ -16,10 +16,7 @@ class TradingAccountPolicy extends OwnedResourcePolicy
             return false;
         }
 
-        $subscription = $user->subscription;
-        $limit = $subscription !== null
-            ? $subscription->limit('trading_accounts')
-            : config('tradepilot.plans.free.limits.trading_accounts');
+        $limit = $user->planLimit('trading_accounts');
 
         return $limit === null
             || TradingAccount::query()->ownedBy($user)->count() < (int) $limit;

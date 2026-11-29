@@ -1,17 +1,23 @@
 <?php
 
+use App\Http\Controllers\Admin\RevenueExportController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\Billing\InvoiceController;
+use App\Http\Controllers\Billing\PaymentProofController;
 use App\Http\Controllers\BridgeDownloadController;
 use App\Http\Controllers\Reports\ExportController;
 use App\Http\Controllers\Reports\ImportReportController;
 use App\Http\Controllers\ScreenshotController;
+use App\Livewire\Admin;
+use App\Livewire\Auth\ConfirmPassword;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Auth\ResetPassword;
 use App\Livewire\Auth\VerifyEmail;
 use App\Livewire\Pages\Accounts;
+use App\Livewire\Pages\Billing;
 use App\Livewire\Pages\Dashboard;
 use App\Livewire\Pages\Imports;
 use App\Livewire\Pages\Instruments;
@@ -47,6 +53,7 @@ Route::middleware('auth')->group(function () {
         ->middleware(['signed', 'throttle:6,1'])
         ->name('verification.verify');
     Route::post('/logout', LogoutController::class)->name('logout');
+    Route::get('/confirm-password', ConfirmPassword::class)->name('password.confirm');
 });
 
 /*
@@ -83,6 +90,11 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('/reports/performance.xlsx', [ExportController::class, 'xlsx'])->middleware('throttle:exports')->name('reports.xlsx');
     Route::get('/reports/performance.pdf', [ExportController::class, 'pdf'])->middleware('throttle:exports')->name('reports.pdf');
 
+    Route::get('/billing', Billing\Index::class)->name('billing.index');
+    Route::get('/billing/pay/{plan}', Billing\Pay::class)->middleware('throttle:payments')->name('billing.pay');
+    Route::get('/billing/invoices/{invoice}', InvoiceController::class)->name('billing.invoice');
+    Route::get('/payments/{paymentRequest}/proof', PaymentProofController::class)->name('payments.proof');
+
     Route::redirect('/settings', '/settings/profile')->name('settings');
     Route::get('/settings/profile', Profile::class)->name('settings.profile');
     Route::get('/settings/password', Password::class)->name('settings.password');
@@ -92,3 +104,20 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
         Route::get('/styleguide', Styleguide::class)->name('styleguide');
     }
 });
+
+/*
+| Admin area: administrators only (others get a 404), password re-confirmed
+| every few hours (config auth.password_timeout).
+*/
+Route::middleware(['auth', 'auth.session', 'verified', 'admin', 'password.confirm'])
+    ->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/', Admin\Dashboard::class)->name('dashboard');
+        Route::get('/payments', Admin\Payments\Index::class)->name('payments.index');
+        Route::get('/users', Admin\Users\Index::class)->name('users.index');
+        Route::get('/users/{user}', Admin\Users\Show::class)->name('users.show');
+        Route::get('/subscriptions', Admin\Subscriptions\Index::class)->name('subscriptions.index');
+        Route::get('/plans', Admin\Plans::class)->name('plans');
+        Route::get('/revenue', Admin\Revenue::class)->name('revenue');
+        Route::get('/revenue/invoices.csv', RevenueExportController::class)->middleware('throttle:exports')->name('revenue.export');
+        Route::get('/settings', Admin\Settings::class)->name('settings');
+    });
