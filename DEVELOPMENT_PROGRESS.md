@@ -255,10 +255,25 @@ Workflow: phase by phase; each phase starts only on an explicit command.
 - Fixed during testing: feedback vote counts could stay stale when the same item was toggled from an older in-memory model.
 - Browser check on desktop (dark) and mobile (light): landing, pricing, referrals, support list and ticket, feedback, payment with coupon, profile emails setting, admin analytics, coupons, referrals, support and feedback; no horizontal overflow, no console errors.
 
+## Phase 10: Final testing and deployment ✅ Completed (2026-11-29)
+
+### Delivered
+
+- [x] Route sweep tests: every route that takes a record is checked against another user (404/403) and fails the build if a new one is not covered; every app route needs a login; every admin route is 404 for customers; unverified users are kept out; sync API rejects missing or wrong tokens.
+- [x] Financial consistency tests on the demo data: dashboard totals, gross profit/loss, monthly and daily charts, every breakdown (symbol, broker, session, direction, strategy), equity curve and the CSV export all equal the database totals.
+- [x] Security fixes: Laravel's built-in `/storage/{path}` route for the private disk is switched off (private files only through authorised controllers); the journal page size can no longer be changed from the browser; HTTPS links forced in production; configurable trusted proxies.
+- [x] `php artisan tradepilot:production-check`: 16 pre-launch checks (debug off, HTTPS, secure cookies, MySQL, queue, real mail, log level, no demo users, an admin, support email, payment method, writable storage). Used by the deploy script.
+- [x] Database: indexes on `users.created_at` and `subscriptions (status, current_period_end)`; all migrations roll back and re-run cleanly on MariaDB. Lazy loading stays forbidden outside production (`Model::shouldBeStrict`), which blocks N+1 queries in tests.
+- [x] Deployment: `docs/DEPLOYMENT.md` (server setup, env settings, updates and rollback, backups and restore, scheduler and worker, monitoring, security checklist), `.env.production.example`, `deploy/` (nginx, supervisor, crontab, `deploy.sh`, `backup.sh`).
+
+### Verification
+
+- 377 tests passing on SQLite and MariaDB (11 new). Pint clean, assets build.
+- Responsive sweep: 136 page views (every page as guest, customer and admin, plus detail pages) on desktop dark 1440 px and iPhone SE light 375 px: no error status, no horizontal overflow, no console errors.
+
 ## Remaining work (awaiting phase commands)
 
 Suggested order, to be confirmed by the product owner:
 
 - [ ] Optional Exness proprietary API connector (only if a read-only key scope is confirmed)
 - [ ] Risk manager (position sizing, daily/weekly loss limits, rule alerts)
-- [ ] Final testing and deployment (Phase 10)

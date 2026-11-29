@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Livewire;
@@ -41,6 +42,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Livewire::addPersistentMiddleware([EnsureUserIsAdmin::class]);
+        // Behind a TLS-terminating proxy the app itself sees plain HTTP;
+        // generate https links in production when APP_URL is https.
+        URL::forceHttps($this->app->isProduction() && str_starts_with((string) config('app.url'), 'https://'));
         // Catch lazy loading, silently discarded attributes and missing
         // attributes during development and tests.
         Model::shouldBeStrict(! $this->app->isProduction());

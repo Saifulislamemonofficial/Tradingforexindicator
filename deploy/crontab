@@ -1,0 +1,5 @@
+# crontab -u www-data -e
+# Laravel scheduler: expiry, renewal reminders (hourly), import cleanup (daily)
+* * * * * cd /var/www/tradepilot/current && php artisan schedule:run >> /dev/null 2>&1
+# Nightly backup at 02:30 server time
+30 2 * * * /var/www/tradepilot/current/deploy/backup.sh >> /var/www/tradepilot/shared/storage/logs/backup.log 2>&1

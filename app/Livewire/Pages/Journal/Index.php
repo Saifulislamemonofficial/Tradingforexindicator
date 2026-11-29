@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -58,6 +59,8 @@ class Index extends Component
     #[Url(except: 'desc')]
     public string $dir = 'desc';
 
+    // Locked: a client-chosen page size could load every trade at once.
+    #[Locked]
     public int $perPage = 15;
 
     private const SORTABLE = ['opened_at', 'closed_at', 'symbol', 'volume', 'net_profit', 'r_multiple'];
