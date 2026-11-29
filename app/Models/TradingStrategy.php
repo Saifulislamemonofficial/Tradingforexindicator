@@ -13,7 +13,7 @@ class TradingStrategy extends Model
 {
     use BelongsToUser, HasFactory, HasPublicId, SoftDeletes;
 
-    protected $fillable = ['name', 'description', 'entry_rules', 'exit_rules', 'timeframe', 'symbols', 'is_active'];
+    protected $fillable = ['name', 'description', 'entry_rules', 'exit_rules', 'risk_rules', 'timeframe', 'symbols', 'is_active'];
 
     protected function casts(): array
     {

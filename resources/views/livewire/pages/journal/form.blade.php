@@ -71,33 +71,7 @@
                 </div>
             </x-ui.card>
 
-            <x-ui.card title="Journal">
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div class="space-y-2">
-                        <x-ui.select label="Strategy" name="form.trading_strategy_id">
-                            <option value="">No strategy</option>
-                            @foreach ($strategies as $s)<option value="{{ $s->id }}">{{ $s->name }}</option>@endforeach
-                        </x-ui.select>
-                        <x-ui.input label="…or create a new strategy" name="form.new_strategy" placeholder="e.g. London Breakout" />
-                    </div>
-                    <div class="grid grid-cols-2 gap-4">
-                        <x-ui.select label="Emotional state" name="form.emotion">
-                            <option value="">Not set</option>
-                            @foreach ($emotions as $e)<option value="{{ $e }}">{{ ucfirst($e) }}</option>@endforeach
-                        </x-ui.select>
-                        <x-ui.select label="Execution rating" name="form.rating">
-                            <option value="">Not rated</option>
-                            @foreach (range(1, 5) as $r)<option value="{{ $r }}">{{ str_repeat('★', $r) }}</option>@endforeach
-                        </x-ui.select>
-                        <div class="col-span-2"><x-ui.input label="Tags" name="form.tags" placeholder="a-plus-setup, news, trend" hint="Comma separated." /></div>
-                    </div>
-                    <x-ui.textarea label="Entry reason" name="form.entry_reason" />
-                    <x-ui.textarea label="Exit reason" name="form.exit_reason" />
-                    <x-ui.textarea label="Mistakes" name="form.mistakes" />
-                    <x-ui.textarea label="Lessons learned" name="form.lessons_learned" />
-                    <div class="sm:col-span-2"><x-ui.textarea label="Personal notes" name="form.personal_notes" rows="4" /></div>
-                </div>
-            </x-ui.card>
+            @include('livewire.pages.journal.partials.journal-fields')
 
             <x-ui.card title="Screenshots" subtitle="PNG, JPG or WebP, up to 5 MB each. Stored privately.">
                 @if ($existingScreenshots->isNotEmpty())

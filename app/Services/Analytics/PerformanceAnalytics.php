@@ -113,6 +113,30 @@ class PerformanceAnalytics
     }
 
     /**
+     * The currency, accounts and matching closed trades for a filter set, in
+     * close order. Shared by the psychology and strategy reports so that every
+     * page selects trades the same way.
+     *
+     * @param  list<string>  $extraColumns  additional trade columns to load
+     * @return array{currency: string, currencies: list<string>, accounts: Collection<int, TradingAccount>, trades: Collection<int, Trade>, timezone: string}
+     */
+    public function selection(User $user, PerformanceFilters $filters, array $extraColumns = []): array
+    {
+        $tz = $user->timezone ?: 'UTC';
+        $allAccounts = TradingAccount::query()->ownedBy($user)->with('broker')->orderBy('name')->get();
+        $currency = $this->currency($user, $allAccounts, $filters->currency);
+        $accounts = $this->accounts($allAccounts, $filters, $currency);
+
+        return [
+            'currency' => $currency,
+            'currencies' => $allAccounts->pluck('currency')->unique()->sort()->values()->all(),
+            'accounts' => $accounts,
+            'trades' => $this->trades($user, $accounts, $filters, $tz, extraColumns: $extraColumns),
+            'timezone' => $tz,
+        ];
+    }
+
+    /**
      * Sorted list of symbols the user has closed trades in (filter options).
      *
      * @return list<string>
@@ -150,7 +174,7 @@ class PerformanceAnalytics
     /**
      * @return Collection<int, Trade>
      */
-    private function trades(User $user, Collection $accounts, PerformanceFilters $filters, string $tz, bool $beforeFrom = false): Collection
+    private function trades(User $user, Collection $accounts, PerformanceFilters $filters, string $tz, bool $beforeFrom = false, array $extraColumns = []): Collection
     {
         if ($accounts->isEmpty()) {
             return collect();
@@ -167,7 +191,7 @@ class PerformanceAnalytics
             ->whereNotNull('closed_at')
             ->when($filters->symbol, fn ($q) => $q->where('symbol', $filters->symbol))
             ->when($strategyId !== null, fn ($q) => $q->where('trading_strategy_id', $strategyId))
-            ->select(['id', 'trading_account_id', 'trading_strategy_id', 'symbol', 'direction', 'opened_at', 'closed_at', 'net_profit', 'r_multiple'])
+            ->select(array_values(array_unique([...['id', 'trading_account_id', 'trading_strategy_id', 'symbol', 'direction', 'opened_at', 'closed_at', 'net_profit', 'r_multiple'], ...$extraColumns])))
             ->orderBy('closed_at')->orderBy('id');
 
         if ($beforeFrom) {

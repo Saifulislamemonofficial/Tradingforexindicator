@@ -4,9 +4,9 @@ namespace App\Livewire\Forms;
 
 use App\Enums\TradeDirection;
 use App\Enums\TradeStatus;
+use App\Livewire\Forms\Concerns\HasJournalFields;
 use App\Models\Trade;
 use App\Models\TradingAccount;
-use App\Models\TradingStrategy;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\Auth;
@@ -19,6 +19,8 @@ use Livewire\Form;
  */
 class TradeForm extends Form
 {
+    use HasJournalFields;
+
     private const PRICE = 'regex:/^\d{1,12}(\.\d{1,8})?$/';
 
     private const MONEY = 'regex:/^-?\d{1,15}(\.\d{1,2})?$/';
@@ -57,27 +59,7 @@ class TradeForm extends Form
 
     public string $conversion_rate = '';
 
-    public ?int $trading_strategy_id = null;
-
-    public string $new_strategy = '';
-
     public string $broker_ticket = '';
-
-    public string $emotion = '';
-
-    public ?int $rating = null;
-
-    public string $tags = '';
-
-    public string $entry_reason = '';
-
-    public string $exit_reason = '';
-
-    public string $mistakes = '';
-
-    public string $lessons_learned = '';
-
-    public string $personal_notes = '';
 
     public function setTrade(Trade $trade): void
     {
@@ -99,21 +81,15 @@ class TradeForm extends Form
         $this->swap = (string) $trade->swap;
         $this->risk_amount = (string) ($trade->risk_amount ?? '');
         $this->conversion_rate = self::trim($trade->conversion_rate);
-        $this->trading_strategy_id = $trade->trading_strategy_id;
         $this->broker_ticket = $trade->broker_ticket;
-        $this->emotion = (string) $trade->emotion;
-        $this->rating = $trade->rating;
-        $this->tags = implode(', ', $trade->tags ?? []);
-        foreach (['entry_reason', 'exit_reason', 'mistakes', 'lessons_learned', 'personal_notes'] as $field) {
-            $this->{$field} = (string) $trade->{$field};
-        }
+        $this->fillJournalFields($trade);
     }
 
     protected function rules(): array
     {
         $closed = $this->status === TradeStatus::Closed->value;
 
-        return [
+        return $this->journalRules() + [
             'trading_account_id' => ['required', 'integer', $this->ownedAccount()],
             'symbol' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9._#\-]+$/'],
             'direction' => ['required', Rule::enum(TradeDirection::class)],
@@ -130,17 +106,7 @@ class TradeForm extends Form
             'swap' => ['nullable', self::MONEY],
             'risk_amount' => ['nullable', 'regex:/^\d{1,15}(\.\d{1,2})?$/'],
             'conversion_rate' => ['nullable', 'regex:/^\d{1,10}(\.\d{1,10})?$/'],
-            'trading_strategy_id' => ['nullable', 'integer', $this->ownedStrategy()],
-            'new_strategy' => ['nullable', 'string', 'max:100'],
             'broker_ticket' => ['nullable', 'string', 'max:64', $this->uniqueTicket()],
-            'emotion' => ['nullable', Rule::in(Trade::EMOTIONS)],
-            'rating' => ['nullable', 'integer', 'between:1,5'],
-            'tags' => ['nullable', 'string', 'max:255'],
-            'entry_reason' => ['nullable', 'string', 'max:5000'],
-            'exit_reason' => ['nullable', 'string', 'max:5000'],
-            'mistakes' => ['nullable', 'string', 'max:5000'],
-            'lessons_learned' => ['nullable', 'string', 'max:5000'],
-            'personal_notes' => ['nullable', 'string', 'max:10000'],
         ];
     }
 
@@ -167,10 +133,8 @@ class TradeForm extends Form
 
         $data['opened_at'] = CarbonImmutable::parse($data['opened_at'], $tz)->utc();
         $data['closed_at'] = $data['closed_at'] ? CarbonImmutable::parse($data['closed_at'], $tz)->utc() : null;
-        $data['tags'] = collect(explode(',', (string) $data['tags']))
-            ->map(fn ($t) => trim(mb_strtolower($t)))->filter()->unique()->take(10)->values()->all() ?: null;
 
-        return $data;
+        return $this->normaliseJournal($data);
     }
 
     private static function trim(?string $decimal): string
@@ -187,15 +151,6 @@ class TradeForm extends Form
         return function (string $attribute, mixed $value, Closure $fail) {
             if (! TradingAccount::query()->ownedBy(Auth::user())->whereKey($value)->exists()) {
                 $fail('Choose one of your trading accounts.');
-            }
-        };
-    }
-
-    private function ownedStrategy(): Closure
-    {
-        return function (string $attribute, mixed $value, Closure $fail) {
-            if ($value && ! TradingStrategy::query()->ownedBy(Auth::user())->whereKey($value)->exists()) {
-                $fail('Choose one of your strategies.');
             }
         };
     }

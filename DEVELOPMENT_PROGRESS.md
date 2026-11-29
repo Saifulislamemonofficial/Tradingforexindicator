@@ -163,6 +163,24 @@ Workflow: phase by phase; each phase starts only on an explicit command.
 - 250 tests passing on SQLite and MariaDB (13 new analytics tests with hand-worked values: definitions, empty sets, decimal precision, drawdown, every chart series, filters, time zones, prior-period equity, currency separation, broker comparison, isolation, page rendering).
 - Browser check on desktop (dark) and mobile (light): 10 charts render, broker filter updates KPIs and charts, no horizontal overflow, no console errors.
 
+## Phase 7: Psychology journal and strategies ✅ Completed (2026-11-29)
+
+### Delivered
+
+- [x] Psychology journal per trade: emotion before entry, emotion after exit, confidence (1–10), "followed the plan?", 12 structured mistake tags (`TradingMistake`), execution rating, plus the existing entry reason, exit reason, mistake details, lessons learned and notes.
+- [x] Review page (`/journal/{trade}/review`) edits only journal fields, so MT5 and CSV trades can be journaled without touching broker data. The full edit form now redirects synced/imported trades there (it used to recalculate their P&L from instrument specs).
+- [x] Psychology page (`/psychology`): coverage, plan adherence, net P&L of trades with mistakes, confidence on wins vs losses; charts by emotion, plan adherence, confidence band, mistakes vs clean trades; tables for mistakes (costliest first), emotion after exit, emotion before entry and rating; recent lessons; trades waiting for review.
+- [x] Strategy management (`/strategies`): create, edit, archive/activate, soft delete and restore, with description, timeframe, symbols, entry/exit/risk rules. Archived strategies are hidden when journaling; deleted ones keep their trades' history.
+- [x] Strategy-wise statistics: trades, win rate, profit factor, net P&L and average R per strategy (and "No strategy"), with account, date and currency filters; strategy detail page with the dashboard KPIs, equity curve, monthly, symbol, session and direction charts.
+- [x] Shared trade selection (`PerformanceAnalytics::selection`) so the dashboard, psychology and strategy pages count the same trades; KPI tiles extracted to `KpiTiles`.
+- [x] Fixed: creating a strategy inline with the name of a deleted strategy failed on the unique index; it now restores that strategy. Navigation highlights a section on its child pages.
+- [x] Docs: `docs/PSYCHOLOGY_AND_STRATEGIES.md`.
+
+### Verification
+
+- 273 tests passing on SQLite and MariaDB (23 new: psychology statistics with hand-worked values, empty states, filters and isolation; strategy metrics by hand, CRUD, validation, archive/delete/restore, inline restore, tenancy; review page keeps broker data, validation, synced-trade redirect, re-sync keeps psychology).
+- Browser check on desktop (dark) and mobile (light): psychology, strategies, strategy detail and review pages; saving a review updates the trade page; no horizontal overflow, no console errors.
+
 ## Remaining work (awaiting phase commands)
 
 Suggested order, to be confirmed by the product owner:

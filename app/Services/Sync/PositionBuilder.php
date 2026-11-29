@@ -23,7 +23,7 @@ use Illuminate\Support\Collection;
  *  - Exit price: volume-weighted average of the "out"/"out_by" deals (partial closes).
  *  - Status: closed once the closed volume reaches the opened volume.
  *  - Profit, commission (+ fees) and swap: sums over every deal of the position.
- *  - Journal fields the user added (strategy, notes, emotion, rating, tags,
+ *  - Journal fields the user added (strategy, notes, psychology, rating, tags,
  *    screenshots) are never touched.
  *
  * The result is the same no matter how often or in which batches the deals

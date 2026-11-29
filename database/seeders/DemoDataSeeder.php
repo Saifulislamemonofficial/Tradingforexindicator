@@ -188,11 +188,10 @@ class DemoDataSeeder extends Seeder
                     'profit' => $data['profit'],
                     'risk_amount' => $data['risk_amount'],
                     'rating' => mt_rand(2, 5),
-                    'emotion' => fake()->randomElement(['calm', 'confident', 'fearful', 'greedy', 'impatient', 'neutral']),
                     'entry_reason' => fake()->randomElement(['Break and retest of the Asian range high.', 'Bullish engulfing at the H1 50 EMA in an uptrend.', 'Rejection wick at the daily level with RSI divergence.', 'Liquidity sweep of the previous day low.']),
                     'exit_reason' => fake()->randomElement(['Take profit hit.', 'Stop loss hit.', 'Closed manually before news.', 'Trailing stop triggered.']),
                     'tags' => fake()->randomElements(['a-plus-setup', 'news', 'trend', 'counter-trend', 'early-entry', 'moved-sl', 'followed-plan'], mt_rand(1, 2)),
-                ]);
+                ] + $this->psychology());
                 $trade->user_id = $user->id;
                 $this->attachInstrument($trade);
                 $trade->save();
@@ -411,5 +410,28 @@ class DemoDataSeeder extends Seeder
         imagedestroy($img);
 
         return (string) ob_get_clean();
+    }
+
+    /**
+     * Demo psychology entries (about 70% of trades journaled).
+     *
+     * @return array<string, mixed>
+     */
+    private function psychology(): array
+    {
+        if (mt_rand(1, 100) > 70) {
+            return [];
+        }
+
+        $followed = mt_rand(1, 100) <= 70;
+
+        return [
+            'emotion' => fake()->randomElement(['calm', 'confident', 'fearful', 'greedy', 'impatient', 'neutral']),
+            'emotion_after' => fake()->randomElement(['calm', 'confident', 'frustrated', 'euphoric', 'neutral', 'anxious']),
+            'confidence' => mt_rand(3, 9),
+            'followed_plan' => $followed,
+            'mistake_tags' => $followed ? null : fake()->randomElements(['fomo', 'moved_stop_loss', 'early_exit', 'oversized', 'revenge_trade', 'chased_entry'], mt_rand(1, 2)),
+            'lessons_learned' => mt_rand(1, 100) <= 30 ? fake()->randomElement(['Wait for the candle close before entering.', 'Respect the stop loss, the setup was invalidated.', 'Size down after two losses in a row.', 'No trades in the 15 minutes before red-folder news.']) : null,
+        ];
     }
 }

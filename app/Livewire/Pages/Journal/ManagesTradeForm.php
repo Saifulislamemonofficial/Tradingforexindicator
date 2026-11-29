@@ -4,11 +4,11 @@ namespace App\Livewire\Pages\Journal;
 
 use App\Enums\TradeDirection;
 use App\Enums\TradeStatus;
+use App\Enums\TradingMistake;
 use App\Models\Instrument;
 use App\Models\Trade;
 use App\Models\TradeScreenshot;
 use App\Models\TradingAccount;
-use App\Models\TradingStrategy;
 use App\Services\Trading\TradeCalculation;
 use App\Services\Trading\TradeCalculator;
 use App\Services\Trading\TradeInput;
@@ -93,9 +93,10 @@ trait ManagesTradeForm
 
         return [
             'accounts' => TradingAccount::query()->with('broker')->orderBy('name')->get(),
-            'strategies' => TradingStrategy::query()->where('is_active', true)->orderBy('name')->get(),
+            'strategies' => Review::strategyOptions($this->form->trading_strategy_id),
             'instruments' => Instrument::effectiveFor($user),
             'emotions' => Trade::EMOTIONS,
+            'mistakeOptions' => TradingMistake::options(),
             'account' => $account,
             'instrument' => $instrument,
             'preview' => $this->preview(),

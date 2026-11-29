@@ -6,7 +6,10 @@
                       :description="($trade->tradingAccount?->name ?? '').' · '.($trade->tradingAccount?->broker?->name ?? '').' · Ticket '.$trade->broker_ticket">
         <x-slot:actions>
             <x-ui.button variant="secondary" :href="route('journal.index')" wire:navigate>Back</x-ui.button>
-            <x-ui.button variant="secondary" :href="route('journal.edit', $trade)" wire:navigate>Edit</x-ui.button>
+            <x-ui.button variant="secondary" :href="route('journal.review', $trade)" wire:navigate>Review &amp; psychology</x-ui.button>
+            @if ($trade->source->value === 'manual')
+                <x-ui.button variant="secondary" :href="route('journal.edit', $trade)" wire:navigate>Edit</x-ui.button>
+            @endif
             <x-ui.button variant="danger" wire:click="delete" wire:confirm="Delete this trade and its screenshots?">Delete</x-ui.button>
         </x-slot:actions>
     </x-ui.page-header>
@@ -51,15 +54,32 @@
                 <div class="flex justify-between"><dt class="text-slate-500 dark:text-slate-400">Swap</dt><dd><x-ui.money :amount="$trade->swap" :currency="$cur" signed /></dd></div>
                 <div class="flex justify-between border-t border-slate-100 pt-2 font-semibold dark:border-white/[0.06]"><dt>Net</dt><dd><x-ui.money :amount="$trade->net_profit" :currency="$cur" signed /></dd></div>
             </dl>
-            @if ($trade->emotion || $trade->rating || $trade->tags)
+            @if ($trade->rating || $trade->tags)
                 <div class="mt-4 flex flex-wrap gap-1.5">
-                    @if ($trade->emotion)<x-ui.badge color="brand">{{ ucfirst($trade->emotion) }}</x-ui.badge>@endif
                     @if ($trade->rating)<x-ui.badge color="amber">{{ str_repeat('★', $trade->rating) }}</x-ui.badge>@endif
                     @foreach ($trade->tags ?? [] as $tag)<x-ui.badge>#{{ $tag }}</x-ui.badge>@endforeach
                 </div>
             @endif
         </x-ui.card>
     </div>
+
+    <x-ui.card title="Psychology" data-psychology>
+        @if ($trade->hasPsychology())
+            <dl class="grid grid-cols-2 gap-x-6 gap-y-4 text-sm sm:grid-cols-4">
+                <div><dt class="text-xs text-slate-500 dark:text-slate-400">Emotion before entry</dt><dd class="mt-0.5 font-medium">{{ $trade->emotion ? ucfirst($trade->emotion) : '—' }}</dd></div>
+                <div><dt class="text-xs text-slate-500 dark:text-slate-400">Emotion after exit</dt><dd class="mt-0.5 font-medium">{{ $trade->emotion_after ? ucfirst($trade->emotion_after) : '—' }}</dd></div>
+                <div><dt class="text-xs text-slate-500 dark:text-slate-400">Confidence</dt><dd class="tabular mt-0.5 font-medium">{{ $trade->confidence ? $trade->confidence.' / 10' : '—' }}</dd></div>
+                <div><dt class="text-xs text-slate-500 dark:text-slate-400">Followed the plan</dt><dd class="mt-0.5 font-medium">{{ $trade->followed_plan === null ? '—' : ($trade->followed_plan ? 'Yes' : 'No') }}</dd></div>
+            </dl>
+            @if ($trade->mistakeList())
+                <div class="mt-4 flex flex-wrap gap-1.5">
+                    @foreach ($trade->mistakeList() as $mistake)<x-ui.badge color="amber">{{ $mistake->label() }}</x-ui.badge>@endforeach
+                </div>
+            @endif
+        @else
+            <p class="text-sm text-slate-500 dark:text-slate-400">Not journaled yet. <a href="{{ route('journal.review', $trade) }}" wire:navigate class="font-medium text-brand-600 underline dark:text-brand-300">Add how you felt and what you learned</a>.</p>
+        @endif
+    </x-ui.card>
 
     <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
         @foreach (['entry_reason' => 'Entry reason', 'exit_reason' => 'Exit reason', 'mistakes' => 'Mistakes', 'lessons_learned' => 'Lessons learned', 'personal_notes' => 'Personal notes'] as $field => $label)

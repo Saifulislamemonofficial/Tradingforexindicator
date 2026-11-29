@@ -70,7 +70,6 @@ class TradeJournalService
 
             $trade->fill([
                 'trading_account_id' => $account->id,
-                'trading_strategy_id' => $this->strategyId($user, $data),
                 'instrument_id' => $instrument->id,
                 'broker_ticket' => $data['broker_ticket'] ?: ($trade->broker_ticket ?: 'M-'.Str::upper((string) Str::ulid())),
                 'symbol' => strtoupper($data['symbol']),
@@ -90,15 +89,7 @@ class TradeJournalService
                 'swap' => $closed ? ($data['swap'] ?: '0') : '0',
                 'risk_amount' => $calc->riskAmount,
                 'pips' => $closed ? $calc->pips : null,
-                'rating' => $data['rating'] ?: null,
-                'emotion' => $data['emotion'] ?: null,
-                'tags' => $data['tags'],
-                'entry_reason' => $data['entry_reason'] ?: null,
-                'exit_reason' => $data['exit_reason'] ?: null,
-                'mistakes' => $data['mistakes'] ?: null,
-                'lessons_learned' => $data['lessons_learned'] ?: null,
-                'personal_notes' => $data['personal_notes'] ?: null,
-            ]);
+            ] + $this->journalAttributes($user, $data));
 
             $isNew = ! $trade->exists;
             $trade->save();
@@ -111,6 +102,47 @@ class TradeJournalService
 
             return $trade;
         });
+    }
+
+    /**
+     * Updates only the journal and psychology fields of any trade (manual,
+     * MT5 or CSV). Execution data and P&L are left exactly as they are.
+     *
+     * @param  array<string, mixed>  $data  validated TradeJournalForm payload
+     */
+    public function saveJournal(User $user, Trade $trade, array $data): Trade
+    {
+        return DB::transaction(function () use ($user, $trade, $data) {
+            $trade->fill($this->journalAttributes($user, $data))->save();
+            $this->logger->log('trade.journaled', $user, $trade, ['symbol' => $trade->symbol]);
+
+            return $trade;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function journalAttributes(User $user, array $data): array
+    {
+        $text = fn (string $key) => ($v = trim((string) ($data[$key] ?? ''))) === '' ? null : $v;
+
+        return [
+            'trading_strategy_id' => $this->strategyId($user, $data),
+            'rating' => $data['rating'] ?: null,
+            'emotion' => $data['emotion'] ?: null,
+            'emotion_after' => $data['emotion_after'] ?: null,
+            'confidence' => $data['confidence'] ?: null,
+            'followed_plan' => $data['followed_plan'],
+            'mistake_tags' => $data['mistake_tags'],
+            'tags' => $data['tags'],
+            'entry_reason' => $text('entry_reason'),
+            'exit_reason' => $text('exit_reason'),
+            'mistakes' => $text('mistakes'),
+            'lessons_learned' => $text('lessons_learned'),
+            'personal_notes' => $text('personal_notes'),
+        ];
     }
 
     public function storeScreenshot(User $user, Trade $trade, UploadedFile $file, string $type = 'before'): TradeScreenshot
@@ -153,10 +185,13 @@ class TradeJournalService
     {
         $name = trim((string) ($data['new_strategy'] ?? ''));
         if ($name !== '') {
-            $strategy = TradingStrategy::query()->ownedBy($user)->firstOrNew(['name' => $name]);
+            // A deleted strategy with the same name is restored (names are unique per user).
+            $strategy = TradingStrategy::query()->ownedBy($user)->withTrashed()->firstOrNew(['name' => mb_substr($name, 0, 100)]);
             if (! $strategy->exists) {
                 $strategy->user_id = $user->getKey();
                 $strategy->save();
+            } elseif ($strategy->trashed()) {
+                $strategy->restore();
             }
 
             return $strategy->id;

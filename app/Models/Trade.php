@@ -6,6 +6,7 @@ use App\Enums\AssetClass;
 use App\Enums\TradeDirection;
 use App\Enums\TradeSource;
 use App\Enums\TradeStatus;
+use App\Enums\TradingMistake;
 use App\Exceptions\TenantViolationException;
 use App\Models\Concerns\BelongsToUser;
 use App\Models\Concerns\HasPublicId;
@@ -38,9 +39,10 @@ class Trade extends Model
         'swap', 'profit', 'risk_amount', 'rating', 'emotion', 'tags',
         'instrument_id', 'asset_class', 'conversion_rate', 'pips', 'entry_reason', 'exit_reason',
         'mistakes', 'lessons_learned', 'personal_notes', 'closed_volume',
+        'emotion_after', 'confidence', 'followed_plan', 'mistake_tags',
     ];
 
-    /** Emotional states offered in the journal. */
+    /** Emotional states offered in the journal (before entry and after exit). */
     public const EMOTIONS = ['calm', 'confident', 'focused', 'neutral', 'anxious', 'fearful', 'greedy', 'impatient', 'frustrated', 'revenge', 'euphoric', 'bored'];
 
     protected function casts(): array
@@ -68,6 +70,9 @@ class Trade extends Model
             'closed_at' => 'datetime',
             'rating' => 'integer',
             'tags' => 'array',
+            'confidence' => 'integer',
+            'followed_plan' => 'boolean',
+            'mistake_tags' => 'array',
         ];
     }
 
@@ -164,6 +169,25 @@ class Trade extends Model
     public function scopeOpen(Builder $query): Builder
     {
         return $query->where('status', TradeStatus::Open->value);
+    }
+
+    /**
+     * Whether any psychology field has been filled in.
+     */
+    public function hasPsychology(): bool
+    {
+        return $this->emotion !== null || $this->emotion_after !== null || $this->confidence !== null
+            || $this->followed_plan !== null || ! empty($this->mistake_tags);
+    }
+
+    /**
+     * Mistake tags as enums, unknown values dropped.
+     *
+     * @return list<TradingMistake>
+     */
+    public function mistakeList(): array
+    {
+        return array_values(array_filter(array_map(fn ($v) => TradingMistake::tryFrom((string) $v), $this->mistake_tags ?? [])));
     }
 
     public function isWin(): bool

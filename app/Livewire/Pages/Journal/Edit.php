@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Pages\Journal;
 
+use App\Enums\TradeSource;
 use App\Livewire\Forms\TradeForm;
 use App\Models\Trade;
 use App\Models\TradeScreenshot;
@@ -23,12 +24,19 @@ class Edit extends Component
     {
         $this->authorize('update', $trade);
         $this->form->setTrade($trade);
+
+        // Synced and imported trades keep the broker's execution data; only
+        // their journal can be edited.
+        if ($trade->source !== TradeSource::Manual) {
+            $this->redirectRoute('journal.review', $trade, navigate: true);
+        }
     }
 
     public function save(TradeJournalService $service): void
     {
         $trade = $this->form->trade;
         $this->authorize('update', $trade);
+        abort_if($trade->source !== TradeSource::Manual, 403);
         $this->validate($this->screenshotRules());
 
         $service->save(Auth::user(), $this->form->payload(), $trade, $this->screenshots);

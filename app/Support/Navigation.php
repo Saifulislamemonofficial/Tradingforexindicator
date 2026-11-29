@@ -56,10 +56,15 @@ class Navigation
 
     /**
      * A section route is active for itself and for its children,
-     * e.g. "settings.appearance" activates on "settings.appearance.*".
+     * e.g. "settings.appearance" activates on "settings.appearance.*", and an
+     * index route covers its resource ("journal.index" on "journal.show").
      */
     private function matches(string $route, string $currentRoute): bool
     {
+        if (str_ends_with($route, '.index') && str_starts_with($currentRoute, substr($route, 0, -5))) {
+            return true;
+        }
+
         return $currentRoute === $route || str_starts_with($currentRoute, $route.'.');
     }
 }

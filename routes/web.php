@@ -13,9 +13,11 @@ use App\Livewire\Pages\Accounts;
 use App\Livewire\Pages\Dashboard;
 use App\Livewire\Pages\Instruments;
 use App\Livewire\Pages\Journal;
+use App\Livewire\Pages\Psychology;
 use App\Livewire\Pages\Settings\Appearance;
 use App\Livewire\Pages\Settings\Password;
 use App\Livewire\Pages\Settings\Profile;
+use App\Livewire\Pages\Strategies;
 use App\Livewire\Pages\Styleguide;
 use Illuminate\Support\Facades\Route;
 
@@ -59,6 +61,12 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('/journal/create', Journal\Create::class)->name('journal.create');
     Route::get('/journal/{trade}', Journal\Show::class)->name('journal.show');
     Route::get('/journal/{trade}/edit', Journal\Edit::class)->name('journal.edit');
+    Route::get('/journal/{trade}/review', Journal\Review::class)->name('journal.review');
+    Route::get('/psychology', Psychology::class)->name('psychology');
+    Route::get('/strategies', Strategies\Index::class)->name('strategies.index');
+    Route::get('/strategies/create', Strategies\Create::class)->name('strategies.create');
+    Route::get('/strategies/{strategy}', Strategies\Show::class)->name('strategies.show');
+    Route::get('/strategies/{strategy}/edit', Strategies\Edit::class)->name('strategies.edit');
     Route::get('/screenshots/{screenshot}', ScreenshotController::class)->name('screenshots.show');
     Route::get('/instruments', Instruments\Index::class)->name('instruments.index');
 
