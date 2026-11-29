@@ -181,6 +181,24 @@ Workflow: phase by phase; each phase starts only on an explicit command.
 - 273 tests passing on SQLite and MariaDB (23 new: psychology statistics with hand-worked values, empty states, filters and isolation; strategy metrics by hand, CRUD, validation, archive/delete/restore, inline restore, tenancy; review page keeps broker data, validation, synced-trade redirect, re-sync keeps psychology).
 - Browser check on desktop (dark) and mobile (light): psychology, strategies, strategy detail and review pages; saving a review updates the trade page; no horizontal overflow, no console errors.
 
+## Phase 8: Import and export ✅ Completed (2026-11-29)
+
+### Delivered
+
+- [x] CSV import wizard (`/import`): upload → column mapping → preview with validation → confirm → report. Header row and mapping auto-detected, editable; date format and decimal-comma options; time-zone offset; mapping remembered per layout. Extends the Phase 5 importer (the quick import uses the same code).
+- [x] Duplicate detection: ticket already on the account (incl. deleted), repeated ticket in the file, content match (symbol, direction, open time, volume) against existing trades and within the file; stable generated tickets when the file has none.
+- [x] Error reporting: per-row status and message in the preview and in a downloadable row report CSV for every run; all-or-nothing transaction on import.
+- [x] Exports (`/reports`): trades CSV (re-importable, Excel-friendly, formula-injection safe), Excel workbook (.xlsx, 6 sheets, numeric cells) and PDF performance report (KPIs, equity curve, monthly, strategies, symbols, best/worst, psychology). Same numbers as the dashboard; rate limited and activity-logged.
+- [x] Screenshot management: multi-upload with plan limit, before/during/after labels, captions, download and delete on the trade page; `/screenshots` gallery with filters and storage total.
+- [x] Fixed: times without seconds (e.g. `2026.11.20 09:15`) failed in the Phase 5 CSV import under Carbon 3; trade page showed source as "Mt5".
+- [x] Daily `tradepilot:prune-imports` removes abandoned uploads.
+- [x] Docs: `docs/IMPORT_EXPORT.md`.
+
+### Verification
+
+- 292 tests passing on SQLite and MariaDB (20 new: wizard mapping/preview/import with hand-checked totals, decimal commas and date formats, all duplicate types, re-import of an export, tenancy; CSV/XLSX/PDF exports and their totals, formula escaping, filters, isolation; screenshot upload limit, captions, delete, download, isolation).
+- Browser check on desktop (dark) and mobile (light): full wizard run, CSV/XLSX/PDF downloads, screenshot upload, gallery; no horizontal overflow and no console errors. Found and fixed a bug where the wizard's Continue button did nothing in the browser (action name clashed with Livewire's built-in `upload`).
+
 ## Remaining work (awaiting phase commands)
 
 Suggested order, to be confirmed by the product owner:
@@ -188,5 +206,4 @@ Suggested order, to be confirmed by the product owner:
 - [ ] Optional Exness proprietary API connector (only if a read-only key scope is confirmed)
 - [ ] Risk manager (position sizing, daily/weekly loss limits, rule alerts)
 - [ ] AI trading coach (configurable provider)
-- [ ] Reports and exports
 - [ ] SaaS billing / plans, admin panel, production hardening

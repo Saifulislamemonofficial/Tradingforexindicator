@@ -36,6 +36,9 @@ class AppServiceProvider extends ServiceProvider
         Event::subscribe(RecordAuthenticationActivity::class);
 
         // MT5 bridge: coarse per-IP limit before authentication (slows token guessing)...
+        // Report generation is heavier than a page view.
+        RateLimiter::for('exports', fn (Request $request) => Limit::perMinute(20)->by('user:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
         RateLimiter::for('mt5-bridge-ip', fn (Request $request) => Limit::perMinute(120)->by('ip:'.$request->ip()));
 
         // ...then a limit per account (token), falling back to the IP.

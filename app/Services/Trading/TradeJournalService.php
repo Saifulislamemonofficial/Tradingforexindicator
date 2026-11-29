@@ -145,7 +145,7 @@ class TradeJournalService
         ];
     }
 
-    public function storeScreenshot(User $user, Trade $trade, UploadedFile $file, string $type = 'before'): TradeScreenshot
+    public function storeScreenshot(User $user, Trade $trade, UploadedFile $file, string $type = 'before', ?string $caption = null): TradeScreenshot
     {
         $limit = $user->subscription?->limit('screenshots_per_trade') ?? config('tradepilot.plans.free.limits.screenshots_per_trade');
         if ($limit !== null && $trade->screenshots()->count() >= $limit) {
@@ -162,6 +162,7 @@ class TradeJournalService
             'original_name' => Str::limit($file->getClientOriginalName(), 250, ''),
             'mime_type' => $file->getMimeType(),
             'size_bytes' => $file->getSize(),
+            'caption' => $caption !== null && trim($caption) !== '' ? mb_substr(trim($caption), 0, 255) : null,
         ]);
         $shot->user_id = $user->getKey();
         $shot->save();

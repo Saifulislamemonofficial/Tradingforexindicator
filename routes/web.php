@@ -3,6 +3,8 @@
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\BridgeDownloadController;
+use App\Http\Controllers\Reports\ExportController;
+use App\Http\Controllers\Reports\ImportReportController;
 use App\Http\Controllers\ScreenshotController;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
@@ -11,9 +13,12 @@ use App\Livewire\Auth\ResetPassword;
 use App\Livewire\Auth\VerifyEmail;
 use App\Livewire\Pages\Accounts;
 use App\Livewire\Pages\Dashboard;
+use App\Livewire\Pages\Imports;
 use App\Livewire\Pages\Instruments;
 use App\Livewire\Pages\Journal;
 use App\Livewire\Pages\Psychology;
+use App\Livewire\Pages\Reports;
+use App\Livewire\Pages\Screenshots;
 use App\Livewire\Pages\Settings\Appearance;
 use App\Livewire\Pages\Settings\Password;
 use App\Livewire\Pages\Settings\Profile;
@@ -69,6 +74,14 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('/strategies/{strategy}/edit', Strategies\Edit::class)->name('strategies.edit');
     Route::get('/screenshots/{screenshot}', ScreenshotController::class)->name('screenshots.show');
     Route::get('/instruments', Instruments\Index::class)->name('instruments.index');
+    Route::get('/screenshots', Screenshots\Index::class)->name('screenshots.index');
+
+    Route::get('/import', Imports\Wizard::class)->name('imports.create');
+    Route::get('/import/runs/{run}/report.csv', ImportReportController::class)->name('imports.report');
+    Route::get('/reports', Reports::class)->name('reports.index');
+    Route::get('/reports/trades.csv', [ExportController::class, 'tradesCsv'])->middleware('throttle:exports')->name('reports.trades-csv');
+    Route::get('/reports/performance.xlsx', [ExportController::class, 'xlsx'])->middleware('throttle:exports')->name('reports.xlsx');
+    Route::get('/reports/performance.pdf', [ExportController::class, 'pdf'])->middleware('throttle:exports')->name('reports.pdf');
 
     Route::redirect('/settings', '/settings/profile')->name('settings');
     Route::get('/settings/profile', Profile::class)->name('settings.profile');

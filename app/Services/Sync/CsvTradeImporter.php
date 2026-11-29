@@ -15,6 +15,7 @@ use App\Services\Trading\TradeCalculator;
 use App\Services\Trading\TradeInput;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use SplFileObject;
@@ -30,8 +31,12 @@ use Throwable;
  * Time/Price header is the close time/price.
  *
  * Each row is stored raw in broker_import_rows. Rows whose ticket already
- * exists on the account are skipped (duplicate prevention), so importing
+ * exists on the account, or that match an existing trade's symbol, side,
+ * open time and volume, are skipped (duplicate prevention), so importing
  * the same statement twice is safe.
+ *
+ * Two entry points: import() detects the columns automatically (sync page);
+ * analyse() + importRows() take an explicit column mapping (import wizard).
  */
 class CsvTradeImporter
 {
@@ -54,6 +59,25 @@ class CsvTradeImporter
         'profit' => ['profit', 'p/l', 'pnl', 'gross profit', 'profit/loss'],
     ];
 
+    /** Fields the wizard needs mapped. Without a ticket column a stable id is generated. */
+    public const WIZARD_REQUIRED = ['open_time', 'type', 'volume', 'symbol', 'open_price', 'close_time', 'close_price', 'profit'];
+
+    public const LABELS = [
+        'ticket' => 'Ticket / position',
+        'symbol' => 'Symbol',
+        'type' => 'Type (buy/sell)',
+        'volume' => 'Volume (lots)',
+        'open_time' => 'Open time',
+        'open_price' => 'Open price',
+        'close_time' => 'Close time',
+        'close_price' => 'Close price',
+        'stop_loss' => 'Stop loss',
+        'take_profit' => 'Take profit',
+        'commission' => 'Commission',
+        'swap' => 'Swap',
+        'profit' => 'Profit (gross)',
+    ];
+
     private const REQUIRED = ['ticket', 'open_time', 'type', 'volume', 'symbol', 'open_price', 'close_time', 'close_price', 'profit'];
 
     /** Section titles that end the Positions table in an MT5 report. */
@@ -65,13 +89,26 @@ class CsvTradeImporter
     ) {}
 
     /**
+     * Quick import with automatic column detection (Phase 5 behaviour).
+     *
      * @param  int  $utcOffsetSeconds  statement time zone (broker server time minus UTC)
      */
     public function import(TradingAccount $account, string $path, int $utcOffsetSeconds, string $originalName = 'import.csv'): BrokerSyncRun
     {
-        $rows = $this->readRows($path);
+        $rows = $this->read($path);
         [$headerIndex, $map] = $this->findHeader($rows);
 
+        return $this->importRows($account, $rows, new CsvImportOptions($headerIndex, $map, $utcOffsetSeconds), $originalName);
+    }
+
+    /**
+     * Imports with explicit options (column mapping wizard). Rows are checked
+     * again at import time, so the result never depends on a stale preview.
+     *
+     * @param  array<int, list<string|null>>  $rows
+     */
+    public function importRows(TradingAccount $account, array $rows, CsvImportOptions $options, string $originalName = 'import.csv'): BrokerSyncRun
+    {
         $run = new BrokerSyncRun([
             'trading_account_id' => $account->id,
             'source' => 'csv',
@@ -84,26 +121,15 @@ class CsvTradeImporter
         $run->save();
 
         try {
-            DB::transaction(function () use ($account, $rows, $headerIndex, $map, $utcOffsetSeconds, $run) {
-                $seen = [];
-                foreach (array_slice($rows, $headerIndex + 1, null, true) as $index => $cells) {
-                    if ($this->isBlank($cells)) {
-                        if ($run->received > 0) {
-                            break; // end of the table
-                        }
+            DB::transaction(function () use ($account, $rows, $options, $run) {
+                $analysis = $this->analyse($account, $rows, $options);
+                foreach ($analysis['warnings'] as $warning) {
+                    $run->addWarning($warning);
+                }
 
-                        continue;
-                    }
-                    if (in_array(mb_strtolower(trim((string) $cells[0])), self::SECTION_ENDS, true)) {
-                        break;
-                    }
-                    if ($run->received >= self::MAX_ROWS) {
-                        $run->addWarning('Only the first '.self::MAX_ROWS.' rows were imported. Split the file and import the rest.');
-                        break;
-                    }
-
+                foreach ($analysis['rows'] as $result) {
                     $run->received++;
-                    $this->importRow($account, $run, $index + 1, $cells, $map, $utcOffsetSeconds, $seen);
+                    $this->persistRow($account, $run, $result, $options);
                 }
 
                 $run->forceFill([
@@ -126,52 +152,128 @@ class CsvTradeImporter
     }
 
     /**
-     * @param  list<string|null>  $cells
-     * @param  array<string, int>  $map
-     * @param  array<string, true>  $seen
+     * Checks every row without saving anything: parsed values, validation
+     * errors and duplicates (same ticket on the account or earlier in the
+     * file, or an existing trade with the same symbol, side, open time and
+     * volume).
+     *
+     * @param  array<int, list<string|null>>  $rows
+     * @return array{rows: list<CsvRowResult>, warnings: list<string>, counts: array<string, int>, totals: array<string, string>}
      */
-    private function importRow(TradingAccount $account, BrokerSyncRun $run, int $rowNumber, array $cells, array $map, int $offset, array &$seen): void
+    public function analyse(TradingAccount $account, array $rows, CsvImportOptions $options): array
     {
-        $value = fn (string $field) => isset($map[$field]) ? trim((string) ($cells[$map[$field]] ?? '')) : '';
-        $payload = [];
-        foreach ($map as $field => $col) {
-            $payload[$field] = $cells[$col] ?? null;
+        $results = [];
+        $warnings = [];
+        $counts = [CsvRowResult::VALID => 0, CsvRowResult::DUPLICATE => 0, CsvRowResult::INVALID => 0];
+        $totals = ['profit' => BigDecimal::zero(), 'commission' => BigDecimal::zero(), 'swap' => BigDecimal::zero()];
+        $existing = $this->existingTrades($account);
+        $seenTickets = [];
+        $seenContent = [];
+        $instruments = [];
+
+        foreach (array_slice($rows, $options->headerRow + 1, null, true) as $index => $cells) {
+            if ($this->isBlank($cells)) {
+                if ($results !== []) {
+                    break; // end of the table
+                }
+
+                continue;
+            }
+            if (in_array(mb_strtolower(trim((string) ($cells[0] ?? ''))), self::SECTION_ENDS, true)) {
+                break;
+            }
+            if (count($results) >= self::MAX_ROWS) {
+                $warnings[] = 'Only the first '.self::MAX_ROWS.' rows were imported. Split the file and import the rest.';
+                break;
+            }
+
+            $rowNumber = $index + 1;
+            $value = fn (string $field) => ($col = $options->column($field)) === null ? '' : trim((string) ($cells[$col] ?? ''));
+
+            try {
+                $data = $this->parse($value, $options);
+            } catch (\InvalidArgumentException $e) {
+                $results[] = new CsvRowResult($rowNumber, CsvRowResult::INVALID, $cells, error: $e->getMessage());
+                $counts[CsvRowResult::INVALID]++;
+
+                continue;
+            }
+
+            $instruments[$data['symbol']] ??= Instrument::resolveFor($account->user, $data['symbol']);
+            $data['instrument'] = $instruments[$data['symbol']];
+            $data['stored_symbol'] = $data['instrument']?->symbol ?? $data['symbol'];
+            $contentKey = self::contentKey($data['stored_symbol'], $data['direction']->value, $data['opened_at'], $data['volume']);
+
+            $duplicate = match (true) {
+                isset($existing['tickets'][$data['ticket']]) => "Ticket {$data['ticket']} is already on this account.",
+                isset($seenTickets[$data['ticket']]) => "Same ticket as row {$seenTickets[$data['ticket']]}.",
+                isset($existing['content'][$contentKey]) => "Matches existing trade #{$existing['content'][$contentKey]} (same symbol, side, open time and volume).",
+                isset($seenContent[$contentKey]) => "Same trade as row {$seenContent[$contentKey]}.",
+                default => null,
+            };
+
+            if ($duplicate !== null) {
+                $results[] = new CsvRowResult($rowNumber, CsvRowResult::DUPLICATE, $cells, $data, $duplicate);
+                $counts[CsvRowResult::DUPLICATE]++;
+
+                continue;
+            }
+
+            $seenTickets[$data['ticket']] = $rowNumber;
+            $seenContent[$contentKey] = $rowNumber;
+            $data['net_profit'] = Trade::calculateNetProfit($data['profit'], $data['commission'], $data['swap']);
+            foreach (['profit', 'commission', 'swap'] as $field) {
+                $totals[$field] = $totals[$field]->plus($data[$field]);
+            }
+            $results[] = new CsvRowResult($rowNumber, CsvRowResult::VALID, $cells, $data);
+            $counts[CsvRowResult::VALID]++;
         }
 
-        $ticket = $value('ticket');
+        $net = $totals['profit']->plus($totals['commission'])->plus($totals['swap']);
+
+        return [
+            'rows' => $results,
+            'warnings' => $warnings,
+            'counts' => $counts,
+            'totals' => array_map(fn (BigDecimal $v) => (string) $v->toScale(2), $totals + ['net' => $net]),
+        ];
+    }
+
+    private function persistRow(TradingAccount $account, BrokerSyncRun $run, CsvRowResult $result, CsvImportOptions $options): void
+    {
+        $payload = [];
+        foreach ($options->mapping as $field => $col) {
+            if ($col !== null) {
+                $payload[$field] = $result->cells[$col] ?? null;
+            }
+        }
+
         $row = new BrokerImportRow([
             'trading_account_id' => $account->id,
             'broker_sync_run_id' => $run->id,
-            'row_number' => $rowNumber,
-            'external_id' => $ticket !== '' ? mb_substr($ticket, 0, 64) : null,
+            'row_number' => $result->rowNumber,
+            'external_id' => isset($result->data['ticket']) ? mb_substr($result->data['ticket'], 0, 64) : null,
             'payload' => $payload,
         ]);
         $row->user_id = $account->user_id;
 
-        try {
-            $data = $this->parse($value, $offset);
-        } catch (\InvalidArgumentException $e) {
-            $row->fill(['status' => 'invalid', 'error' => mb_substr($e->getMessage(), 0, 255)])->save();
+        if ($result->status === CsvRowResult::INVALID) {
+            $row->fill(['status' => 'invalid', 'error' => mb_substr((string) $result->error, 0, 255)])->save();
             $run->skipped++;
-            $run->addWarning("Row {$rowNumber}: {$e->getMessage()}");
+            $run->addWarning("Row {$result->rowNumber}: {$result->error}");
 
             return;
         }
 
-        $exists = isset($seen[$data['ticket']]) || Trade::query()->withTrashed()->ownedBy($account->user_id)
-            ->where('trading_account_id', $account->id)
-            ->where('broker_ticket', $data['ticket'])
-            ->exists();
-
-        if ($exists) {
-            $row->fill(['status' => 'duplicate'])->save();
+        if ($result->status === CsvRowResult::DUPLICATE) {
+            $row->fill(['status' => 'duplicate', 'error' => mb_substr((string) $result->error, 0, 255)])->save();
             $run->skipped++;
 
             return;
         }
-        $seen[$data['ticket']] = true;
 
-        $instrument = Instrument::resolveFor($account->user, $data['symbol']);
+        $data = $result->data;
+        $instrument = $data['instrument'];
         $risk = null;
         $pips = null;
         if ($instrument === null) {
@@ -194,7 +296,7 @@ class CsvTradeImporter
             'broker_ticket' => $data['ticket'],
             'position_id' => $data['ticket'],
             'source' => TradeSource::Csv,
-            'symbol' => $instrument?->symbol ?? $data['symbol'],
+            'symbol' => $data['stored_symbol'],
             'instrument_id' => $instrument?->id,
             'asset_class' => $instrument?->asset_class,
             'direction' => $data['direction'],
@@ -220,19 +322,38 @@ class CsvTradeImporter
     }
 
     /**
+     * @return array{tickets: array<string, true>, content: array<string, string>}
+     */
+    private function existingTrades(TradingAccount $account): array
+    {
+        $tickets = [];
+        $content = [];
+        Trade::query()->withTrashed()->ownedBy($account->user_id)
+            ->where('trading_account_id', $account->id)
+            ->select(['id', 'broker_ticket', 'symbol', 'direction', 'opened_at', 'volume'])
+            ->orderBy('id')
+            ->each(function (Trade $t) use (&$tickets, &$content) {
+                $tickets[$t->broker_ticket] = true;
+                $content[self::contentKey($t->symbol, $t->direction->value, CarbonImmutable::instance($t->opened_at), (string) $t->volume)] ??= $t->broker_ticket;
+            });
+
+        return ['tickets' => $tickets, 'content' => $content];
+    }
+
+    private static function contentKey(string $symbol, string $direction, CarbonImmutable $openedAt, string $volume): string
+    {
+        return implode('|', [strtoupper($symbol), $direction, $openedAt->utc()->format('Y-m-d H:i:s'), (string) BigDecimal::of($volume)->toScale(4)]);
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    private function parse(callable $value, int $offset): array
+    private function parse(callable $value, CsvImportOptions $options): array
     {
-        $ticket = $value('ticket');
-        if (! preg_match('/^[A-Za-z0-9._\-]{1,64}$/', $ticket)) {
-            throw new \InvalidArgumentException('missing or invalid ticket/position number.');
-        }
-
         $type = mb_strtolower($value('type'));
         $direction = match (true) {
-            str_starts_with($type, 'buy') => TradeDirection::Buy,
-            str_starts_with($type, 'sell') => TradeDirection::Sell,
+            str_starts_with($type, 'buy'), $type === 'long' => TradeDirection::Buy,
+            str_starts_with($type, 'sell'), $type === 'short' => TradeDirection::Sell,
             default => throw new \InvalidArgumentException("type \"{$value('type')}\" is not buy or sell (balance rows are skipped)."),
         };
 
@@ -241,67 +362,109 @@ class CsvTradeImporter
             throw new \InvalidArgumentException('missing or invalid symbol.');
         }
 
-        $num = function (string $field, int $scale, bool $required = true, bool $positive = false) use ($value) {
+        $label = fn (string $field) => self::LABELS[$field] ?? $field;
+        $number = fn (string $raw) => $options->decimalComma
+            ? str_replace(',', '.', str_replace(['.', ' ', "\u{00A0}"], '', $raw))
+            : $raw;
+
+        $num = function (string $field, int $scale, bool $required = true, bool $positive = false) use ($value, $label, $number) {
             $raw = $value($field);
             if ($raw === '' || $raw === '-') {
                 if ($required) {
-                    throw new \InvalidArgumentException("{$field} is required.");
+                    throw new \InvalidArgumentException("{$label($field)} is required.");
                 }
 
                 return $scale === 2 ? '0.00' : null;
             }
-            if (! Num::isNumeric($raw)) {
-                throw new \InvalidArgumentException("{$field} \"{$raw}\" is not a number.");
+            $clean = $number($raw);
+            if (! Num::isNumeric($clean)) {
+                throw new \InvalidArgumentException("{$label($field)} \"{$raw}\" is not a number.");
             }
-            $dec = Num::dec($raw, $scale);
+            $dec = Num::dec($clean, $scale);
             if ($positive && ! BigDecimal::of($dec)->isPositive()) {
-                throw new \InvalidArgumentException("{$field} must be greater than zero.");
+                throw new \InvalidArgumentException("{$label($field)} must be greater than zero.");
             }
 
             return $dec;
         };
+        $optionalPrice = function (string $field) use ($value, $label, $number) {
+            $raw = $value($field);
+            if ($raw === '' || $raw === '-') {
+                return null;
+            }
+            if (! Num::isNumeric($number($raw))) {
+                throw new \InvalidArgumentException("{$label($field)} \"{$raw}\" is not a number.");
+            }
 
-        $openedAt = $this->parseTime($value('open_time'), $offset, 'open time');
-        $closedAt = $this->parseTime($value('close_time'), $offset, 'close time');
+            return Num::decOrNull($number($raw), 8);
+        };
+
+        $openedAt = $this->parseTime($value('open_time'), $options, 'open time');
+        $closedAt = $this->parseTime($value('close_time'), $options, 'close time');
         if ($closedAt->lt($openedAt)) {
             throw new \InvalidArgumentException('close time is before open time.');
         }
 
-        return [
-            'ticket' => $ticket,
+        $data = [
             'direction' => $direction,
             'symbol' => $symbol,
             'volume' => $num('volume', 4, positive: true),
             'open_price' => $num('open_price', 8, positive: true),
             'close_price' => $num('close_price', 8, positive: true),
-            'stop_loss' => Num::decOrNull($value('stop_loss') ?: null, 8),
-            'take_profit' => Num::decOrNull($value('take_profit') ?: null, 8),
+            'stop_loss' => $optionalPrice('stop_loss'),
+            'take_profit' => $optionalPrice('take_profit'),
             'commission' => $num('commission', 2, required: false),
             'swap' => $num('swap', 2, required: false),
             'profit' => $num('profit', 2),
             'opened_at' => $openedAt,
             'closed_at' => $closedAt,
         ];
+
+        $ticket = $value('ticket');
+        if ($options->column('ticket') === null) {
+            // No ticket column: a stable id from the trade itself, so re-imports are still detected.
+            $ticket = 'CSV-'.strtoupper(substr(sha1(implode('|', [$symbol, $direction->value, $openedAt->format('Y-m-d H:i:s'), $data['volume'], $data['open_price']])), 0, 16));
+        } elseif (! preg_match('/^[A-Za-z0-9._\-]{1,64}$/', $ticket)) {
+            throw new \InvalidArgumentException('missing or invalid ticket/position number.');
+        }
+
+        return ['ticket' => $ticket] + $data;
     }
 
-    private function parseTime(string $raw, int $offset, string $label): CarbonImmutable
+    private function parseTime(string $raw, CsvImportOptions $options, string $label): CarbonImmutable
     {
-        // MT5 uses "2026.11.20 09:15:32"; also accept ISO and slashes.
-        $normalised = preg_replace('/^(\d{4})[.\/](\d{2})[.\/](\d{2})/', '$1-$2-$3', trim($raw));
-        foreach (['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d\TH:i:s', 'Y-m-d\TH:i'] as $format) {
-            $time = CarbonImmutable::createFromFormat('!'.$format, (string) $normalised, 'UTC');
+        $raw = trim($raw);
+        if ($options->dateFormat !== 'auto' && isset(CsvImportOptions::DATE_FORMATS[$options->dateFormat])) {
+            $candidates = [$options->dateFormat.' H:i:s', $options->dateFormat.' H:i', $options->dateFormat];
+            $normalised = $raw;
+        } else {
+            // MT5 uses "2026.11.20 09:15:32"; also accept ISO and slashes.
+            $normalised = (string) preg_replace('/^(\d{4})[.\/](\d{2})[.\/](\d{2})/', '$1-$2-$3', $raw);
+            $candidates = ['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d\TH:i:s', 'Y-m-d\TH:i'];
+        }
+
+        foreach ($candidates as $format) {
+            try {
+                $time = CarbonImmutable::createFromFormat('!'.$format, $normalised, 'UTC');
+            } catch (InvalidFormatException) {
+                continue; // Carbon 3 throws instead of returning false
+            }
             if ($time !== false && $time->format($format) === $normalised) {
-                return $time->subSeconds($offset);
+                return $time->subSeconds($options->utcOffsetSeconds);
             }
         }
 
-        throw new \InvalidArgumentException("{$label} \"{$raw}\" is not a valid date and time (use 2026.11.20 09:15:32).");
+        $example = $options->dateFormat === 'auto' ? '2026.11.20 09:15:32' : CarbonImmutable::create(2026, 11, 20, 9, 15, 32)->format($options->dateFormat.' H:i:s');
+
+        throw new \InvalidArgumentException("{$label} \"{$raw}\" is not a valid date and time (expected e.g. {$example}).");
     }
 
     /**
+     * Reads a CSV file (comma, semicolon or tab separated; UTF-8 or Windows-1252).
+     *
      * @return array<int, list<string|null>>
      */
-    private function readRows(string $path): array
+    public function read(string $path): array
     {
         $file = new SplFileObject($path);
         $sample = (string) $file->fread(4096);
@@ -326,6 +489,35 @@ class CsvTradeImporter
         }
 
         return $rows;
+    }
+
+    /**
+     * Best guess of the header row and column mapping for the wizard: the
+     * row (within the first 40) whose cells match the most known headers.
+     *
+     * @param  array<int, list<string|null>>  $rows
+     * @return array{header_row: int, mapping: array<string, int|null>}
+     */
+    public function detect(array $rows): array
+    {
+        $best = [array_key_first($rows) ?? 0, []];
+        foreach (array_slice($rows, 0, 40, true) as $index => $cells) {
+            $map = $this->mapHeader($cells);
+            if (count($map) > count($best[1])) {
+                $best = [$index, $map];
+            }
+        }
+
+        return ['header_row' => $best[0], 'mapping' => array_merge(array_fill_keys(array_keys(self::ALIASES), null), $best[1])];
+    }
+
+    /**
+     * @param  list<string|null>  $cells
+     * @return array<string, int>
+     */
+    public function mappingFor(array $cells): array
+    {
+        return $this->mapHeader($cells);
     }
 
     /**

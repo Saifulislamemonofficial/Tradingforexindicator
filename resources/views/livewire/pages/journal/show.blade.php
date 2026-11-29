@@ -31,7 +31,7 @@
                 @foreach ([
                     'Status' => ucfirst($trade->status->value),
                     'Asset class' => $trade->asset_class?->label() ?? '—',
-                    'Source' => ucfirst($trade->source->value),
+                    'Source' => $trade->source->label(),
                     'Entry time' => $trade->opened_at->timezone($tz)->format('d M Y H:i'),
                     'Exit time' => $trade->closed_at?->timezone($tz)->format('d M Y H:i') ?? '—',
                     'Duration' => $trade->closed_at ? $trade->opened_at->diffForHumans($trade->closed_at, true) : '—',
@@ -89,15 +89,40 @@
         @endforeach
     </div>
 
-    @if ($trade->screenshots->isNotEmpty())
-        <x-ui.card title="Screenshots">
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                @foreach ($trade->screenshots as $shot)
-                    <a href="{{ route('screenshots.show', $shot) }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-xl border border-slate-200 dark:border-white/10">
-                        <img src="{{ route('screenshots.show', $shot) }}" alt="{{ $shot->caption ?? 'Trade screenshot' }}" class="w-full" loading="lazy">
-                    </a>
+    <x-ui.card title="Screenshots" :subtitle="$screenshots->count().' of '.($screenshotLimit ?? '∞').' on your plan · PNG, JPG or WebP up to 5 MB · stored privately'" data-trade-screenshots>
+        @if ($screenshots->isNotEmpty())
+            <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                @foreach ($screenshots as $shot)
+                    <figure wire:key="trade-shot-{{ $shot->public_id }}" class="overflow-hidden rounded-xl border border-slate-200 dark:border-white/10">
+                        <a href="{{ route('screenshots.show', $shot) }}" target="_blank" rel="noopener" class="block bg-slate-100 dark:bg-white/5">
+                            <img src="{{ route('screenshots.show', $shot) }}" alt="{{ $shot->caption ?? 'Trade screenshot' }}" class="w-full" loading="lazy">
+                        </a>
+                        <figcaption class="flex items-center gap-2 p-2">
+                            <x-ui.badge>{{ $shot->type->label() }}</x-ui.badge>
+                            <input type="text" value="{{ $shot->caption }}" maxlength="255" placeholder="Add a caption" aria-label="Caption"
+                                   wire:change="updateCaption('{{ $shot->public_id }}', $event.target.value)"
+                                   class="min-w-0 flex-1 rounded-lg border-slate-300 py-1 text-xs dark:border-white/10 dark:bg-white/5 dark:text-white">
+                            <button type="button" wire:click="deleteScreenshot('{{ $shot->public_id }}')" wire:confirm="Delete this screenshot?" class="text-xs font-medium text-loss-600 hover:underline dark:text-loss-500">Delete</button>
+                        </figcaption>
+                    </figure>
                 @endforeach
             </div>
-        </x-ui.card>
-    @endif
+        @endif
+        <form wire:submit="uploadScreenshots" class="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <div class="sm:col-span-2">
+                <label for="uploads" class="block text-sm font-medium text-slate-700 dark:text-slate-200">Add screenshots</label>
+                <input id="uploads" type="file" wire:model="uploads" multiple accept="image/png,image/jpeg,image/webp"
+                       class="mt-1.5 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-brand-700 dark:text-slate-300 dark:file:bg-brand-500/10 dark:file:text-brand-300">
+                <div wire:loading wire:target="uploads" class="mt-1 text-xs text-slate-500">Uploading…</div>
+                @error('uploads')<p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>@enderror
+                @error('uploads.*')<p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>@enderror
+                @error('screenshots')<p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>@enderror
+            </div>
+            <x-ui.select label="Taken" name="uploadType">
+                @foreach ($screenshotTypes as $t)<option value="{{ $t->value }}">{{ $t->label() }}</option>@endforeach
+            </x-ui.select>
+            <x-ui.input label="Caption (optional)" name="uploadCaption" maxlength="255" />
+            <div class="sm:col-span-4"><x-ui.button type="submit" variant="secondary" icon="photo" wire:loading.attr="disabled" wire:target="uploads,uploadScreenshots">Upload</x-ui.button></div>
+        </form>
+    </x-ui.card>
 </div>

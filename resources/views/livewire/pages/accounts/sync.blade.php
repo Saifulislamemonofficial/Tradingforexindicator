@@ -96,6 +96,7 @@
                     Columns: Ticket or Position, Open time, Type, Volume, Symbol, Open price, Close time, Close price, Profit (Commission, Swap, S/L, T/P optional).
                     The Positions table of an MT5 history report (Report → Open XML, then save as CSV) is recognised. Trades already on this account are skipped.
                     <a class="font-medium text-brand-600 hover:underline dark:text-brand-400" href="{{ route('bridge.download', 'tradepilot_import_template.csv') }}">Download the template</a>.
+                    Different column names? Use the <a class="font-medium text-brand-600 hover:underline dark:text-brand-400" href="{{ route('imports.create', ['account' => $account->public_id]) }}" wire:navigate>import wizard</a> to map columns and preview every row first.
                 </p>
                 <x-ui.button type="submit" icon="arrow-up-tray" wire:loading.attr="disabled" wire:target="file,import">Import trades</x-ui.button>
             </form>
@@ -122,6 +123,9 @@
                         </button>
                         @if ($run->message && $run->status === 'failed')
                             <p class="mt-2 text-xs text-rose-600 dark:text-rose-400">{{ $run->message }}</p>
+                        @endif
+                        @if ($run->source === 'csv' && $run->status !== 'running')
+                            <a href="{{ route('imports.report', $run) }}" class="mt-1 inline-block text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">Download row report (CSV)</a>
                         @endif
                         @if ($expandedRun === $run->public_id && ($run->warnings || $run->message))
                             <div class="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">

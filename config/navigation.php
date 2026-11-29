@@ -30,6 +30,8 @@ return [
             ['label' => 'Trading Accounts', 'route' => 'accounts.index', 'icon' => 'wallet', 'phase' => 3],
             ['label' => 'Trade Journal', 'route' => 'journal.index', 'icon' => 'book-open', 'phase' => 4],
             ['label' => 'Strategies', 'route' => 'strategies.index', 'icon' => 'light-bulb', 'phase' => 7],
+            ['label' => 'Screenshots', 'route' => 'screenshots.index', 'icon' => 'photo', 'phase' => 8],
+            ['label' => 'Import trades', 'route' => 'imports.create', 'icon' => 'arrow-up-tray', 'phase' => 8],
             ['label' => 'Instruments', 'route' => 'instruments.index', 'icon' => 'scale', 'phase' => 4],
         ],
     ],
@@ -40,7 +42,7 @@ return [
             ['label' => 'Psychology', 'route' => 'psychology', 'icon' => 'face-smile', 'phase' => 7],
             ['label' => 'Risk Manager', 'route' => null, 'icon' => 'shield-check', 'phase' => null],
             ['label' => 'AI Coach', 'route' => null, 'icon' => 'sparkles', 'phase' => null],
-            ['label' => 'Reports', 'route' => null, 'icon' => 'document-chart-bar', 'phase' => null],
+            ['label' => 'Reports', 'route' => 'reports.index', 'icon' => 'document-chart-bar', 'phase' => 8],
         ],
     ],
 
