@@ -78,3 +78,13 @@ jobs:
       - name: Run tests on MySQL
         env: { DB_CONNECTION: mysql, DB_HOST: 127.0.0.1, DB_DATABASE: tradepilot_test, DB_USERNAME: tradepilot, DB_PASSWORD: secret }
         run: php artisan test
+
+  bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python bridge unit tests (no MetaTrader needed)
+        run: python -m unittest discover -s bridge/python/tests -v

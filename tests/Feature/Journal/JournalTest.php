@@ -385,7 +385,7 @@ class JournalTest extends TestCase
 
         $win = $this->trade(['symbol' => 'XAUUSD', 'asset_class' => AssetClass::Metal, 'direction' => 'buy', 'profit' => '120.00', 'commission' => '0', 'swap' => '0', 'trading_strategy_id' => $strategy->id, 'opened_at' => '2026-11-10 10:00:00', 'closed_at' => '2026-11-10 12:00:00', 'mistakes' => 'chased the entry']);
         $loss = $this->trade(['symbol' => 'EURUSD', 'asset_class' => AssetClass::Forex, 'direction' => 'sell', 'profit' => '-50.00', 'commission' => '0', 'swap' => '0', 'opened_at' => '2026-11-15 10:00:00', 'closed_at' => '2026-11-15 12:00:00']);
-        $open = $this->trade(['trading_account_id' => $second->id, 'symbol' => 'BTCUSD', 'asset_class' => AssetClass::Crypto, 'status' => 'open', 'close_price' => null, 'closed_at' => null, 'profit' => '0', 'commission' => '0', 'swap' => '0', 'opened_at' => '2026-11-20 10:00:00']);
+        $open = $this->trade(['trading_account_id' => $second->id, 'symbol' => 'BTCUSD', 'asset_class' => AssetClass::Crypto, 'direction' => 'buy', 'status' => 'open', 'close_price' => null, 'closed_at' => null, 'profit' => '0', 'commission' => '0', 'swap' => '0', 'opened_at' => '2026-11-20 10:00:00']);
 
         $ids = fn ($component) => $component->instance()->query()->pluck('id')->all();
 

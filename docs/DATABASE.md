@@ -28,6 +28,9 @@ users ─┬─< trading_accounts >── brokers (global catalogue)
 | `trading_accounts` | Broker account: number, server, platform, connector, type, currency, leverage, balances, hashed sync token | unique (`user_id`, `broker_id`, `account_number`, `server`); `sync_token_hash` unique; soft deletes; **no password column** |
 | `trades` | Positions: ticket, symbol, direction, volume, prices, SL/TP, times, commission, swap, profit, `net_profit`, risk, rating, emotion, tags; journal fields `instrument_id`, `asset_class`, `conversion_rate`, `r_multiple`, `pips`, `entry_reason`, `exit_reason`, `mistakes`, `lessons_learned`, `personal_notes` | **unique (`trading_account_id`, `broker_ticket`)** for sync duplicate prevention; indexes on (`user_id`, `closed_at`/`symbol`/`status`) |
 | `instruments` | Contract specs (contract size, pip size, currencies, digits). `user_id` NULL = global default, otherwise a private override | unique (`user_id`, `symbol`); trades may only reference global or own rows (model rule) |
+| `broker_sync_runs` | One bridge push or CSV import: counts, warnings, status | index (`trading_account_id`, `started_at`) |
+| `broker_raw_deals` | MT5 deals exactly as received (JSON payload + typed columns) | **unique (`trading_account_id`, `deal_ticket`)** |
+| `broker_import_rows` | CSV rows as uploaded, with outcome | cascade with run |
 | `trade_screenshots` | Private-disk chart images | cascade with trade |
 | `trading_strategies` | Named playbooks with entry/exit rules | unique (`user_id`, `name`) |
 | `trading_sessions` | A sitting at the charts: plan, review, mood, discipline | index (`user_id`, `session_date`) |

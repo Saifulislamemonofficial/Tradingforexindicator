@@ -28,8 +28,8 @@ Pull-style connectors (a future official API) also implement `PullsAccountData` 
 
 | Connector | Brokers | Platforms | Mode | Status |
 |---|---|---|---|---|
-| `Mt5BridgeConnector` | Exness, XM, any MT5 broker | MT5 | push (bridge → API) | token issuance ready; sync API in Phase 5 |
-| `CsvImportConnector` | all | MT5, MT4 | manual upload | importer in a later phase |
+| `Mt5BridgeConnector` | Exness, XM, any MT5 broker | MT5 | push (bridge → API) | live: `/api/v1/sync`, Python service + MQL5 EA (see `docs/MT5_SYNC.md`) |
+| `CsvImportConnector` | all | MT5, MT4 | manual upload | live: Sync & import page (see `docs/MT5_SYNC.md`) |
 | `ExnessApiConnector` | Exness only (opt-in) | MT5 | pull | disabled placeholder |
 
 MT4 has no automated bridge, so MT4 accounts can only use CSV.
@@ -41,13 +41,26 @@ csv account ──────────────────────�
 mt5 account ─▶ not_connected ─connect()─▶ pending ─first sync─▶ connected
                        ▲                     │                    │
                        └──── disconnected ◀──┴── disconnect() ────┘
-                                    error ◀── failed sync (Phase 5)
+                                    error ◀── failed push, login mismatch or bridge-reported error
+                                              (next successful push → connected)
 ```
 
 - **Disconnect** revokes the token; account and trades stay.
 - **Delete** revokes the token and soft-deletes the account (its trades are hidden). Adding the same broker + number + server again restores it with its history.
 - Changing an account's connector revokes any issued token.
 - Balances of a `connected` automatic account cannot be edited manually.
+
+## Exness proprietary API: eligibility check (2026-11-29)
+
+Checked against the official Exness API portal (https://www.exness-api.com/):
+
+- Exness documents a **Trading API** ("connect external systems to account data, market data, and trading workflows"), covering balance, equity, open positions, orders and deal history.
+- Prerequisites stated by Exness: an Exness platform-based account and **full KYC** (proof of identity and address) before API access is enabled.
+- Keys are created by the client in **Personal Area → Key Management** (name, expiry, trading account, allowed IPs). Requests are signed with **Ed25519** (`EXN-*` headers); the account Access Point host is discovered per account.
+- Keys carry product/operation permissions, but the pages read do **not** document a read-only scope, and the API also exposes trading operations. Limits come from `GET /v1/configuration/accounts/{account_id}/limits`, including deal-history age/range limits.
+- The separate **Partnership API** is for IB/affiliate partners (rebates, campaigns, reports) and is not a trading-history source for traders.
+
+Decision: the `ExnessApiConnector` stays **disabled**. It is not needed for Exness MT5 accounts, which sync through the MT5 bridge. Before enabling it: confirm in Key Management that a key can be limited to read operations, implement request signing and only the account, positions and deals-history read endpoints, store the private key encrypted (never the trading password), and never call order endpoints. MT5 accounts are never assumed to be API-eligible.
 
 ## Adding a new connector
 

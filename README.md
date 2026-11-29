@@ -4,7 +4,7 @@
 
 TradePilot is a multi-tenant SaaS built with Laravel 12, Livewire 3, Tailwind CSS 4, Alpine.js and Chart.js. Broker data arrives through a read-only MT5 integration (Exness, XM and other MT5 brokers), an optional Exness proprietary API connector, or CSV import.
 
-> **Status:** Phase 4 (manual trading journal) is complete. See [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
+> **Status:** Phase 5 (read-only MT5 sync and CSV import) is complete. See [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
 
 ## Requirements
 
@@ -54,6 +54,7 @@ In `local`/`testing` environments, `/styleguide` shows every reusable UI compone
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): architecture, tenancy and broker-integration rules
 - [docs/DATABASE.md](docs/DATABASE.md): schema, relationships, seeding
 - [docs/BROKER_CONNECTORS.md](docs/BROKER_CONNECTORS.md): connector interface, MT5/CSV/Exness API rules
+- [docs/MT5_SYNC.md](docs/MT5_SYNC.md): MT5 bridge API, deal normalisation, CSV import
 - [docs/TRADE_JOURNAL.md](docs/TRADE_JOURNAL.md): journal, instrument specs and calculation formulas
 - [docs/UI_COMPONENTS.md](docs/UI_COMPONENTS.md): Blade component reference, theming and charts
 

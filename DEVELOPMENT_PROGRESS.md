@@ -124,13 +124,33 @@ Workflow: phase by phase; each phase starts only on an explicit command.
 - 204 tests, 928 assertions passing on SQLite and MariaDB (31 calculator tests with hand-worked values, 22 journal tests: CRUD, validation, timezone, unknown symbol, cross-rate requirement, overrides, duplicates, screenshots, plan limit, filters/search/pagination, isolation).
 - Browser check: journal list, add-trade form with live preview (+$248.60 matches the test), trade details and instruments, on desktop (dark) and mobile (light); no horizontal overflow, no console errors.
 
+## Phase 5: Read-only MT5 integration and CSV import ✅ Completed (2026-11-29)
+
+### Delivered
+
+- [x] Sync REST API (`/api/v1/sync`, `/status`, `/error`): per-account bearer token on every request (SHA-256 stored), HTTPS enforcement, per-IP and per-account rate limits, login/server match check, atomic pushes, no endpoint can trade.
+- [x] Raw data kept separate: `broker_raw_deals` (unique per account + deal ticket), `broker_import_rows`; normalised `trades` rebuilt by `PositionBuilder`.
+- [x] Accuracy: multiple deals per position (weighted entry/exit), partial closes (`closed_volume`, stays open until fully closed), commission + fees + swap summed, broker symbol mapping, server time → UTC, missing opening deals reported and resolved later, open-position snapshots, cross-pair risk from the broker's implied rate, journal notes preserved, deleted trades not resurrected.
+- [x] Sync log: `broker_sync_runs` with counts, warnings and errors; connection status, last sync, last contact, "Not reporting" after 15 minutes, last error.
+- [x] Manual **Sync now** (bridge polls status) and automatic sync (bridge interval).
+- [x] Python MetaTrader5 service (`bridge/python`): token in Windows Credential Manager, HTTPS only, incremental sync, server time-zone detection, batching, error reporting.
+- [x] MQL5 EA exporter (`bridge/mql5/TradePilotExporter.mq5`).
+- [x] CSV import for all brokers (template + MT5 report Positions table), duplicate-safe re-imports, per-row outcomes.
+- [x] Exness proprietary API checked against official docs: needs full KYC and Key Management keys; no documented read-only scope, so the connector stays disabled and separate (`docs/BROKER_CONNECTORS.md`).
+- [x] Docs: `docs/MT5_SYNC.md`, `bridge/README.md`.
+
+### Verification
+
+- 237 PHP tests passing on SQLite and MariaDB (22 sync API tests: duplicates, partial closes, missing deals, snapshots, connection failures, login mismatch, invalid payloads, rate limits, token revocation, cross-account/user isolation; 11 CSV/sync page tests).
+- 11 Python bridge tests (mapping, decimals, time zone, HTTPS, batching, no trading calls).
+- End-to-end: the Python bridge (with a simulated terminal) pushed to the running app; trades and balances matched, a second push skipped all duplicates, a bad token was refused.
+- Not verifiable in this environment: a real Windows MetaTrader 5 terminal and MetaEditor compile of the EA.
+
 ## Remaining work (awaiting phase commands)
 
 Suggested order, to be confirmed by the product owner:
 
-- [ ] CSV import (Exness, XM, generic MT5 statements) via shared sync pipeline with duplicate prevention
-- [ ] Sync REST API + per-account tokens; Python `MetaTrader5` bridge and MQL5 EA bridge (read-only)
-- [ ] Optional Exness proprietary API connector
+- [ ] Optional Exness proprietary API connector (only if a read-only key scope is confirmed)
 - [ ] Analytics service + real dashboard metrics and charts, with financial calculation tests
 - [ ] Risk manager (position sizing, daily/weekly loss limits, rule alerts)
 - [ ] AI trading coach (configurable provider)

@@ -75,6 +75,12 @@ return [
             'mql5_ea' => 'MQL5 Expert Advisor',
         ],
         'sync_endpoint' => '/api/v1/sync',
+        // Reject bridge requests over plain HTTP (always on in production).
+        'require_https' => (bool) env('TRADEPILOT_BRIDGE_REQUIRE_HTTPS', env('APP_ENV') === 'production'),
+        'requests_per_minute' => (int) env('TRADEPILOT_BRIDGE_RATE_LIMIT', 30),
+        'poll_seconds' => 30,
+        'stale_after_minutes' => 15,
+        'initial_history_days' => 365,
     ],
 
     /*
@@ -103,10 +109,13 @@ return [
         'exness' => [
             'name' => 'Exness',
             'connectors' => ['mt5', 'exness_api', 'csv'],
+            // Suggested CSV statement time zone (hours from UTC); the user can change it on import.
+            'server_utc_offset' => 0,
         ],
         'xm' => [
             'name' => 'XM',
             'connectors' => ['mt5', 'csv'],
+            'server_utc_offset' => 2, // XM servers run on GMT+2 (GMT+3 during summer time)
         ],
         'other_mt5' => [
             'name' => 'Other MT5 broker',

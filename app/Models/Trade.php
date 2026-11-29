@@ -37,7 +37,7 @@ class Trade extends Model
         'close_price', 'stop_loss', 'take_profit', 'opened_at', 'closed_at', 'commission',
         'swap', 'profit', 'risk_amount', 'rating', 'emotion', 'tags',
         'instrument_id', 'asset_class', 'conversion_rate', 'pips', 'entry_reason', 'exit_reason',
-        'mistakes', 'lessons_learned', 'personal_notes',
+        'mistakes', 'lessons_learned', 'personal_notes', 'closed_volume',
     ];
 
     /** Emotional states offered in the journal. */
@@ -50,6 +50,7 @@ class Trade extends Model
             'status' => TradeStatus::class,
             'source' => TradeSource::class,
             'volume' => 'decimal:4',
+            'closed_volume' => 'decimal:4',
             'open_price' => 'decimal:8',
             'close_price' => 'decimal:8',
             'stop_loss' => 'decimal:8',

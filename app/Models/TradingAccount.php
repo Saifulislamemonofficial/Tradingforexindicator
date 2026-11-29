@@ -50,6 +50,8 @@ class TradingAccount extends Model
             'sync_token_issued_at' => 'datetime',
             'connected_at' => 'datetime',
             'disconnected_at' => 'datetime',
+            'sync_requested_at' => 'datetime',
+            'last_heartbeat_at' => 'datetime',
         ];
     }
 
@@ -89,6 +91,30 @@ class TradingAccount extends Model
     public function broker(): BelongsTo
     {
         return $this->belongsTo(Broker::class);
+    }
+
+    public function syncRuns(): HasMany
+    {
+        return $this->hasMany(BrokerSyncRun::class);
+    }
+
+    public function rawDeals(): HasMany
+    {
+        return $this->hasMany(BrokerRawDeal::class);
+    }
+
+    /**
+     * True when the bridge has not reported within the configured window.
+     */
+    public function isBridgeStale(): bool
+    {
+        if ($this->connection_status !== ConnectionStatus::Connected) {
+            return false;
+        }
+
+        $seen = $this->last_heartbeat_at ?? $this->last_synced_at;
+
+        return $seen === null || $seen->lt(now()->subMinutes((int) config('tradepilot.mt5_bridge.stale_after_minutes', 15)));
     }
 
     public function trades(): HasMany

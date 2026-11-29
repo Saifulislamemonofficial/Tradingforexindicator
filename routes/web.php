@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\BridgeDownloadController;
 use App\Http\Controllers\ScreenshotController;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
@@ -51,6 +52,8 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('/accounts', Accounts\Index::class)->name('accounts.index');
     Route::get('/accounts/create', Accounts\Create::class)->name('accounts.create');
     Route::get('/accounts/{account}/edit', Accounts\Edit::class)->name('accounts.edit');
+    Route::get('/accounts/{account}/sync', Accounts\Sync::class)->name('accounts.sync');
+    Route::get('/bridge/download/{file}', BridgeDownloadController::class)->name('bridge.download');
 
     Route::get('/journal', Journal\Index::class)->name('journal.index');
     Route::get('/journal/create', Journal\Create::class)->name('journal.create');

@@ -95,6 +95,9 @@
                         · {{ number_format($account->trades_count) }} {{ \Illuminate\Support\Str::plural('trade', $account->trades_count) }}
                         · Last sync: {{ $account->last_synced_at ? $account->last_synced_at->timezone(auth()->user()->timezone)->diffForHumans() : 'never' }}
                     </p>
+                    @if ($account->isBridgeStale())
+                        <p class="mt-2 text-xs text-amber-600 dark:text-amber-400">The MT5 bridge has not reported for over {{ config('tradepilot.mt5_bridge.stale_after_minutes') }} minutes.</p>
+                    @endif
                     @if ($account->last_sync_error)
                         <p class="mt-2 text-xs text-rose-600 dark:text-rose-400">{{ $account->last_sync_error }}</p>
                     @endif
@@ -102,6 +105,7 @@
                     <x-slot:footer>
                         <div class="flex flex-wrap items-center gap-2" x-data="{ confirmDelete: false }">
                             <x-ui.button size="sm" variant="secondary" :href="route('accounts.edit', $account)" wire:navigate>Edit</x-ui.button>
+                            <x-ui.button size="sm" variant="secondary" :href="route('accounts.sync', $account)" wire:navigate icon="arrow-path" data-action="sync-page">{{ $account->connector->value === 'mt5' ? 'Sync & import' : 'Import CSV' }}</x-ui.button>
 
                             @if ($account->isAutomatic() && in_array($account->connection_status->value, ['not_connected', 'disconnected', 'error']))
                                 <x-ui.button size="sm" wire:click="connect('{{ $account->public_id }}')" data-action="connect">

@@ -42,7 +42,7 @@ class Mt5BridgeConnector extends AbstractConnector
             plainToken: $token,
             instructions: [
                 'Open MetaTrader 5 and log in to account '.$account->account_number.' on '.($account->server ?: 'your broker server').'.',
-                'Install the TradePilot bridge (Python script or MQL5 Expert Advisor, available in the sync phase).',
+                'Open "Sync & import" for this account and install the TradePilot bridge (Python service or MQL5 Expert Advisor).',
                 'Paste this token into the bridge settings. Do not enter your broker password anywhere in TradePilot.',
                 'The bridge only reads balance, equity and trade history. It cannot place or close trades.',
             ],

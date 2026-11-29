@@ -22,3 +22,7 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Python bridge
+__pycache__/
+bridge/python/config.ini
