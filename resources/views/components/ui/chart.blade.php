@@ -26,7 +26,8 @@
         <x-ui.empty-state icon="chart-bar" :title="$emptyTitle" :description="$emptyDescription" class="py-6" />
     </div>
 @else
-    <div {{ $attributes->merge(['class' => 'relative '.$height]) }} wire:ignore x-data="chart(@js($config))" data-chart="{{ $type }}">
+    {{-- The key changes with the data so Livewire re-creates the chart after filtering. --}}
+    <div {{ $attributes->merge(['class' => 'relative '.$height]) }} wire:key="chart-{{ md5(json_encode($config)) }}" wire:ignore x-data="chart(@js($config))" data-chart="{{ $type }}">
         <canvas x-ref="canvas" role="img" aria-label="{{ $attributes->get('aria-label', ucfirst($type).' chart') }}"></canvas>
     </div>
 @endif

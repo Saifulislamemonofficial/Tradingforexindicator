@@ -23,14 +23,13 @@ class DashboardTest extends TestCase
     {
         $component = Livewire::test(Dashboard::class);
 
-        foreach ($component->instance()->stats() as $stat) {
+        foreach ($component->viewData('stats') as $stat) {
             $this->assertNull($stat['value'], "KPI [{$stat['label']}] must not have a value without trading data.");
         }
 
         $component
-            ->assertSee('No equity history yet')
+            ->assertSee('No closed trades in this selection')
             ->assertSee('Your journal is empty')
-            ->assertSeeHtml('data-chart-empty')
             ->assertDontSeeHtml('<canvas');
     }
 

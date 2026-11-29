@@ -48,7 +48,29 @@ export const palette = {
     violet: '#8b5cf6',
     cyan: '#06b6d4',
     slate: '#64748b',
+    // P&L polarity pair for charts, validated for colour-vision deficiency
+    // (deutan ΔE 10.2, ≥ 3:1 on light and dark surfaces). Bars also sit
+    // above/below the zero line and tooltips carry the sign.
+    gain: '#0d9488',
+    drop: '#e11d48',
 };
+
+/** Value formatting for ticks and tooltips: options.tp = { format, currency } */
+function formatter(tp) {
+    const format = tp?.format ?? 'number';
+    if (format === 'money') {
+        const nf = new Intl.NumberFormat(undefined, { style: 'currency', currency: tp.currency ?? 'USD', maximumFractionDigits: 2 });
+        const compact = new Intl.NumberFormat(undefined, { style: 'currency', currency: tp.currency ?? 'USD', notation: 'compact', maximumFractionDigits: 1 });
+        return (v, signed = false, tick = false) => (signed && v > 0 ? '+' : '') + (tick ? compact : nf).format(v);
+    }
+    if (format === 'percent') {
+        return (v, signed = false, tick = false) => `${Number(v).toFixed(tick ? 0 : 2)}%`;
+    }
+    if (format === 'r') {
+        return (v) => `${Number(v).toFixed(2)}R`;
+    }
+    return (v) => new Intl.NumberFormat().format(v);
+}
 
 const seriesColors = [palette.brand, palette.profit, palette.amber, palette.violet, palette.cyan, palette.loss];
 
@@ -79,9 +101,14 @@ export function buildConfig(input) {
     config.type = type;
     config.data ??= { labels: [], datasets: [] };
 
+    const tp = input.options?.tp ?? null;
+    const fmt = formatter(tp);
+    const horizontal = input.options?.indexAxis === 'y';
+
     config.data.datasets = (config.data.datasets ?? []).map((ds, i) => {
         const color = palette[ds.color] ?? ds.color ?? seriesColors[i % seriesColors.length];
-        const { color: _ignored, ...rest } = ds;
+        const { color: _ignored, polarity, ...rest } = ds;
+        rest.data = (rest.data ?? []).map((v) => (v === null || v === '' ? null : Number(v)));
 
         if (type === 'doughnut') {
             return {
@@ -93,7 +120,10 @@ export function buildConfig(input) {
         }
 
         if (type === 'bar') {
-            return { backgroundColor: withAlpha(color, 0.85), borderRadius: 6, maxBarThickness: 32, ...rest };
+            const background = polarity
+                ? rest.data.map((v) => (v < 0 ? palette.drop : palette.gain))
+                : withAlpha(color, 0.9);
+            return { backgroundColor: background, borderRadius: 4, borderSkipped: false, maxBarThickness: 28, ...rest };
         }
 
         return {
@@ -119,6 +149,16 @@ export function buildConfig(input) {
                 labels: { color: t.text, usePointStyle: true, boxWidth: 8, padding: 16 },
             },
             tooltip: {
+                callbacks: {
+                    label: (ctx) => `${ctx.dataset.label ? ctx.dataset.label + ': ' : ''}${fmt(horizontal ? ctx.parsed.x : ctx.parsed.y, true)}`,
+                    afterLabel: (ctx) => {
+                        const meta = ctx.dataset.tpMeta ?? {};
+                        const lines = [];
+                        if (meta.trades) lines.push(`Trades: ${meta.trades[ctx.dataIndex]}`);
+                        if (meta.winRate && meta.winRate[ctx.dataIndex] !== null) lines.push(`Win rate: ${meta.winRate[ctx.dataIndex]}%`);
+                        return lines;
+                    },
+                },
                 backgroundColor: t.tooltipBg,
                 titleColor: '#f8fafc',
                 bodyColor: '#e2e8f0',
@@ -130,15 +170,15 @@ export function buildConfig(input) {
     };
 
     if (type !== 'doughnut') {
-        base.scales = {
-            x: { grid: { display: false }, border: { display: false }, ticks: { color: t.muted, maxRotation: 0 } },
-            y: { grid: { color: t.grid }, border: { display: false }, ticks: { color: t.muted } },
-        };
+        const valueAxis = { grid: { color: t.grid }, border: { display: false }, ticks: { color: t.muted, maxTicksLimit: 6, callback: (v) => fmt(v, false, true) } };
+        const categoryAxis = { grid: { display: false }, border: { display: false }, ticks: { color: t.muted, maxRotation: 0, autoSkip: true, autoSkipPadding: 16, maxTicksLimit: horizontal ? undefined : 8 } };
+        base.scales = horizontal ? { x: valueAxis, y: categoryAxis } : { x: categoryAxis, y: valueAxis };
     } else {
         base.cutout = '70%';
     }
 
-    config.options = deepMerge(base, config.options ?? {});
+    const { tp: _tp, ...userOptions } = config.options ?? {};
+    config.options = deepMerge(base, userOptions);
     return config;
 }
 
@@ -154,32 +194,36 @@ function deepMerge(target, source) {
 }
 
 export default function registerCharts(Alpine) {
-    Alpine.data('chart', (config) => ({
-        chart: null,
+    Alpine.data('chart', (config) => {
+        // Kept outside Alpine's reactive proxy: Chart.js must not be proxied,
+        // or its animation loop keeps drawing on a destroyed canvas.
+        let chart = null;
 
-        init() {
-            this.render();
-            this._onTheme = () => this.render();
-            window.addEventListener('theme-changed', this._onTheme);
-        },
+        return {
+            init() {
+                this.render();
+                this._onTheme = () => this.render();
+                window.addEventListener('theme-changed', this._onTheme);
+            },
 
-        render() {
-            this.chart?.destroy();
-            this.chart = new Chart(this.$refs.canvas, buildConfig(config));
-        },
+            render() {
+                chart?.destroy();
+                chart = new Chart(this.$refs.canvas, buildConfig(config));
+            },
 
-        /** Replace data from Livewire: $dispatch('chart-update', { id, data }) */
-        update(data) {
-            config.data = data;
-            this.render();
-        },
+            /** Replace data from Livewire: $dispatch('chart-update', { id, data }) */
+            update(data) {
+                config.data = data;
+                this.render();
+            },
 
-        destroy() {
-            window.removeEventListener('theme-changed', this._onTheme);
-            this.chart?.destroy();
-            this.chart = null;
-        },
-    }));
+            destroy() {
+                window.removeEventListener('theme-changed', this._onTheme);
+                chart?.destroy();
+                chart = null;
+            },
+        };
+    });
 }
 
 export { Chart };

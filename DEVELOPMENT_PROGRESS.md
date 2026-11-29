@@ -146,12 +146,28 @@ Workflow: phase by phase; each phase starts only on an explicit command.
 - End-to-end: the Python bridge (with a simulated terminal) pushed to the running app; trades and balances matched, a second push skipped all duplicates, a bad token was refused.
 - Not verifiable in this environment: a real Windows MetaTrader 5 terminal and MetaEditor compile of the EA.
 
+## Phase 6: Performance dashboard ✅ Completed (2026-11-29)
+
+### Delivered
+
+- [x] `PerformanceAnalytics` + `TradeStats`: total/winning/losing/breakeven trades, win rate, gross profit and loss, net profit, profit factor, average R, max drawdown (amount and %), current equity, average win and loss. Exact decimal maths, closed trades only.
+- [x] 10 charts: equity curve, daily P&L, monthly P&L, win rate, symbol, broker, trading session, buy vs sell, strategy, drawdown.
+- [x] Filters: broker, account, date range, symbol, session, strategy (URL-bound), plus a currency selector so different account currencies are never summed.
+- [x] Exness vs XM (any broker) comparison table, independent of the broker filter.
+- [x] Chart layer: money/percent formatting, compact axis ticks, tooltips with trade count and win rate, CVD-validated P&L colours, charts re-created on filter change.
+- [x] Fixed: Chart.js instance kept outside Alpine's reactive proxy (it crashed when a chart was replaced).
+- [x] Docs: `docs/ANALYTICS.md`.
+
+### Verification
+
+- 250 tests passing on SQLite and MariaDB (13 new analytics tests with hand-worked values: definitions, empty sets, decimal precision, drawdown, every chart series, filters, time zones, prior-period equity, currency separation, broker comparison, isolation, page rendering).
+- Browser check on desktop (dark) and mobile (light): 10 charts render, broker filter updates KPIs and charts, no horizontal overflow, no console errors.
+
 ## Remaining work (awaiting phase commands)
 
 Suggested order, to be confirmed by the product owner:
 
 - [ ] Optional Exness proprietary API connector (only if a read-only key scope is confirmed)
-- [ ] Analytics service + real dashboard metrics and charts, with financial calculation tests
 - [ ] Risk manager (position sizing, daily/weekly loss limits, rule alerts)
 - [ ] AI trading coach (configurable provider)
 - [ ] Reports and exports
