@@ -1,0 +1,68 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@plugin '@tailwindcss/forms';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../vendor/livewire/livewire/src/**/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../../config/navigation.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+/* Class-based dark mode: <html class="dark"> is toggled by the theme store. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Brand: deep indigo/blue, common in financial analytics products. */
+    --color-brand-50: #eef4ff;
+    --color-brand-100: #dbe6fe;
+    --color-brand-200: #bfd3fe;
+    --color-brand-300: #93b4fd;
+    --color-brand-400: #608cfa;
+    --color-brand-500: #3b66f5;
+    --color-brand-600: #2549ea;
+    --color-brand-700: #1d38d7;
+    --color-brand-800: #1e30ae;
+    --color-brand-900: #1e2f89;
+    --color-brand-950: #171f53;
+
+    /* Profit / loss semantics. Never rely on colour alone: pair with sign or icon. */
+    --color-profit-500: #10b981;
+    --color-profit-600: #059669;
+    --color-loss-500: #f43f5e;
+    --color-loss-600: #e11d48;
+
+    /* Neutral surface scale used for the app shell (slate-based). */
+    --color-surface-950: #0b1120;
+    --color-surface-900: #0f172a;
+    --color-surface-850: #131c31;
+    --color-surface-800: #1e293b;
+}
+
+@layer base {
+    html {
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        color-scheme: light;
+    }
+
+    html.dark {
+        color-scheme: dark;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    .tabular {
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+@utility scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(148 163 184 / 0.4) transparent;
+}

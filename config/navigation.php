@@ -1,0 +1,52 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Application navigation
+|--------------------------------------------------------------------------
+|
+| Sidebar navigation for the authenticated app shell. An item with a null
+| `route` belongs to a later phase: it is rendered as disabled with a
+| "Soon" badge so the information architecture is visible without shipping
+| fake pages. `phase` documents which delivery phase owns the item.
+|
+| Icons map to resources/views/components/ui/icon.blade.php.
+|
+*/
+
+return [
+
+    [
+        'heading' => 'Overview',
+        'items' => [
+            ['label' => 'Dashboard', 'route' => 'dashboard', 'icon' => 'home', 'phase' => 1],
+            ['label' => 'Analytics', 'route' => null, 'icon' => 'chart-bar', 'phase' => null],
+        ],
+    ],
+
+    [
+        'heading' => 'Trading',
+        'items' => [
+            ['label' => 'Trading Accounts', 'route' => null, 'icon' => 'wallet', 'phase' => null],
+            ['label' => 'Trade Journal', 'route' => null, 'icon' => 'book-open', 'phase' => null],
+            ['label' => 'Import (CSV)', 'route' => null, 'icon' => 'arrow-up-tray', 'phase' => null],
+        ],
+    ],
+
+    [
+        'heading' => 'Performance',
+        'items' => [
+            ['label' => 'Risk Manager', 'route' => null, 'icon' => 'shield-check', 'phase' => null],
+            ['label' => 'AI Coach', 'route' => null, 'icon' => 'sparkles', 'phase' => null],
+            ['label' => 'Reports', 'route' => null, 'icon' => 'document-chart-bar', 'phase' => null],
+        ],
+    ],
+
+    [
+        'heading' => 'Account',
+        'items' => [
+            ['label' => 'Settings', 'route' => 'settings.appearance', 'icon' => 'cog', 'phase' => 1],
+        ],
+    ],
+
+];
