@@ -3,11 +3,22 @@
 namespace Tests\Feature;
 
 use App\Livewire\Pages\Dashboard;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create(['name' => 'Ada Lovelace']));
+    }
+
     public function test_dashboard_shows_empty_states_instead_of_fake_statistics(): void
     {
         $component = Livewire::test(Dashboard::class);

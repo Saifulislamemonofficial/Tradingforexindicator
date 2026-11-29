@@ -2,10 +2,21 @@
 
 namespace Tests\Feature\Layout;
 
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class AppShellTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create(['name' => 'Ada Lovelace']));
+    }
+
     public function test_root_redirects_to_dashboard(): void
     {
         $this->get('/')->assertRedirect('/dashboard');
@@ -22,7 +33,9 @@ class AppShellTest extends TestCase
             ->assertSee('aria-label="Open navigation"', false)
             ->assertSee('data-theme-toggle', false)
             ->assertSee('id="main"', false)
-            ->assertSee('Read-only integrations');
+            ->assertSee('Read-only integrations')
+            ->assertSee('Ada Lovelace')
+            ->assertSee('data-logout', false);
     }
 
     public function test_theme_is_applied_before_first_paint(): void
@@ -52,7 +65,7 @@ class AppShellTest extends TestCase
 
     public function test_settings_redirects_to_appearance_and_lists_theme_options(): void
     {
-        $this->get('/settings')->assertRedirect('/settings/appearance');
+        $this->get('/settings')->assertRedirect('/settings/profile');
 
         $this->get('/settings/appearance')
             ->assertOk()

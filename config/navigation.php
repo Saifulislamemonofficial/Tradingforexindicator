@@ -45,7 +45,7 @@ return [
     [
         'heading' => 'Account',
         'items' => [
-            ['label' => 'Settings', 'route' => 'settings.appearance', 'icon' => 'cog', 'phase' => 1],
+            ['label' => 'Settings', 'route' => 'settings.profile', 'icon' => 'cog', 'phase' => 1],
         ],
     ],
 

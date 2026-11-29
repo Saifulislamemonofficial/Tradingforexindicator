@@ -4,7 +4,7 @@
 
 TradePilot is a multi-tenant SaaS built with Laravel 12, Livewire 3, Tailwind CSS 4, Alpine.js and Chart.js. Broker data arrives through a read-only MT5 integration (Exness, XM and other MT5 brokers), an optional Exness proprietary API connector, or CSV import.
 
-> **Status:** Phase 1 (foundation and app shell) is complete. See [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
+> **Status:** Phase 2 (database architecture and authentication) is complete. See [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
 
 ## Requirements
 
@@ -28,11 +28,13 @@ cp .env.example .env
 php artisan key:generate
 
 # Create the MySQL database and user referenced in .env, then:
-php artisan migrate
+php artisan migrate --seed   # brokers + demo data (demo data is skipped in production)
 
 npm run build          # or: npm run dev (Vite hot reload)
 php artisan serve      # http://127.0.0.1:8000
 ```
+
+Demo login (local only): `demo@tradepilot.test` / `DemoTrader2026`. Emails go to the log (`MAIL_MAILER=log`), so verification and reset links appear in `storage/logs/laravel.log`.
 
 `composer run dev` starts the PHP server, queue worker, log viewer and Vite together.
 
@@ -50,6 +52,7 @@ In `local`/`testing` environments, `/styleguide` shows every reusable UI compone
 
 - [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md): phase-by-phase progress log
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): architecture, tenancy and broker-integration rules
+- [docs/DATABASE.md](docs/DATABASE.md): schema, relationships, seeding
 - [docs/UI_COMPONENTS.md](docs/UI_COMPONENTS.md): Blade component reference, theming and charts
 
 ## Non-negotiable product rules

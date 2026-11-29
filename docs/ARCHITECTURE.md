@@ -46,16 +46,24 @@ docs/                                    architecture + component docs
 
 ## 3. Multi-tenancy
 
-Model: **single database, row-level tenancy by `user_id`** (each user owns their trading accounts, trades, reports, screenshots and profile). Planned enforcement, layered so a single mistake cannot leak data:
+Model: **single database, row-level tenancy by `user_id`**. Implemented in Phase 2, layered so a single mistake cannot leak data:
 
-1. Every tenant-owned table has an indexed, foreign-keyed `user_id`.
-2. A `BelongsToUser` trait adds a global scope (`where user_id = auth()->id()`) and fills `user_id` on create.
-3. Policies authorise every read/write by ownership; Livewire components call `$this->authorize()`.
-4. Route model binding is scoped; IDs exposed in URLs are ULIDs, not sequential integers.
-5. Screenshots go to a private disk under `users/{id}/…` and are served through signed, authorised routes.
-6. Feature tests assert that user A can never read or modify user B's records.
+1. Every tenant table has an indexed `user_id` FK (`ON DELETE CASCADE`). See [DATABASE.md](DATABASE.md).
+2. `App\Models\Concerns\BelongsToUser`:
+   - global scope `OwnedByAuthenticatedUserScope` (`where user_id = auth()->id()`) whenever a user is logged in;
+   - fills `user_id` from the logged-in user on create and **refuses** to create a row without an owner;
+   - forbids changing `user_id` after creation;
+   - checks every tenant foreign key (`tenantRelations()`) points to a row owned by the same user, so a trade cannot reference another user's account, strategy or session.
+   - `user_id` is never mass assignable.
+   - Jobs/console code (no logged-in user) must use `->ownedBy($user)` explicitly.
+3. Policies (`App\Policies\OwnedResourcePolicy` + one per model) check ownership on view/update/delete independently of the scope. Brokers: admin-only writes. Subscriptions/activity logs: read-only.
+4. URL keys are ULIDs (`public_id`, `HasPublicId`), never sequential IDs.
+5. Screenshots live on the private `local` disk under `users/{id}/screenshots`.
+6. `tests/Feature/Tenancy/TenantIsolationTest.php` covers every tenant model.
 
-Phase 1 ships no tenant data, so routes are not yet behind `auth`. Authentication and the tenancy layer must land **before** any trading table is created.
+## 3a. Authentication
+
+Custom Livewire screens (consistent with the app design): register, login (5 attempts/min per email+IP), logout (POST), email verification (signed link, throttled, `MustVerifyEmail`), forgot/reset password (no account enumeration), profile (name, email with re-verification, timezone, base currency), password change (signs out other devices), account deletion (password confirmation, cascades all data). App routes require `auth`, `auth.session` and `verified`. Password rule: min 10, mixed case, letters, numbers, plus breach check in production. Auth events are written to `activity_logs`; new users get a Free subscription and default risk settings (`App\Actions\ProvisionNewUser`).
 
 ## 4. Broker integration rules
 

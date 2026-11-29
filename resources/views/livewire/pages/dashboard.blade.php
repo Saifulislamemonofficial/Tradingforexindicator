@@ -6,9 +6,15 @@
         </x-slot:actions>
     </x-ui.page-header>
 
-    <x-ui.alert type="info" title="Welcome to {{ config('tradepilot.name') }}">
-        No trading accounts are connected yet, so there is nothing to analyse. Statistics appear here once trades are synced or imported. Every figure is calculated from your own records.
-    </x-ui.alert>
+    @if ($accountCount === 0)
+        <x-ui.alert type="info" title="Welcome to {{ config('tradepilot.name') }}">
+            No trading accounts are connected yet, so there is nothing to analyse. Statistics appear here once trades are synced or imported. Every figure is calculated from your own records.
+        </x-ui.alert>
+    @else
+        <x-ui.alert type="info" title="Your data is ready">
+            You have {{ $accountCount }} {{ \Illuminate\Support\Str::plural('trading account', $accountCount) }} and {{ number_format($tradeCount) }} {{ \Illuminate\Support\Str::plural('trade', $tradeCount) }} stored. Performance analytics are calculated from these records in an upcoming phase.
+        </x-ui.alert>
+    @endif
 
     {{-- KPI row --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

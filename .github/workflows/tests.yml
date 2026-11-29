@@ -14,7 +14,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, pdo_sqlite, pdo_mysql, intl
+          extensions: mbstring, pdo_sqlite, pdo_mysql, intl, gd
           coverage: none
 
       - uses: actions/setup-node@v4
@@ -39,4 +39,42 @@ jobs:
         run: vendor/bin/pint --test
 
       - name: Run tests
+        run: php artisan test
+
+  mysql:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: tradepilot_test
+          MYSQL_USER: tradepilot
+          MYSQL_PASSWORD: secret
+          MYSQL_ROOT_PASSWORD: root
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, intl, gd
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: npm ci && npm run build
+      - run: cp .env.example .env && php artisan key:generate
+
+      - name: Migrate and seed on MySQL
+        env: { DB_CONNECTION: mysql, DB_HOST: 127.0.0.1, DB_DATABASE: tradepilot_test, DB_USERNAME: tradepilot, DB_PASSWORD: secret }
+        run: php artisan migrate:fresh --seed --force
+
+      - name: Run tests on MySQL
+        env: { DB_CONNECTION: mysql, DB_HOST: 127.0.0.1, DB_DATABASE: tradepilot_test, DB_USERNAME: tradepilot, DB_PASSWORD: secret }
         run: php artisan test

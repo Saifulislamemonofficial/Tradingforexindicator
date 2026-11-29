@@ -1,23 +1,55 @@
 <?php
 
+use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Livewire\Auth\ForgotPassword;
+use App\Livewire\Auth\Login;
+use App\Livewire\Auth\Register;
+use App\Livewire\Auth\ResetPassword;
+use App\Livewire\Auth\VerifyEmail;
 use App\Livewire\Pages\Dashboard;
 use App\Livewire\Pages\Settings\Appearance;
+use App\Livewire\Pages\Settings\Password;
+use App\Livewire\Pages\Settings\Profile;
 use App\Livewire\Pages\Styleguide;
 use Illuminate\Support\Facades\Route;
 
-/*
-| Phase 1: application shell only. Authentication and per-user tenancy
-| (auth middleware + policies) are introduced in the next phase, before any
-| trading data is stored.
-*/
-
 Route::redirect('/', '/dashboard');
 
-Route::get('/dashboard', Dashboard::class)->name('dashboard');
+/*
+| Guest-only authentication screens.
+*/
+Route::middleware('guest')->group(function () {
+    Route::get('/login', Login::class)->name('login');
+    Route::get('/register', Register::class)->name('register');
+    Route::get('/forgot-password', ForgotPassword::class)->name('password.request');
+    Route::get('/reset-password/{token}', ResetPassword::class)->name('password.reset');
+});
 
-Route::redirect('/settings', '/settings/appearance')->name('settings');
-Route::get('/settings/appearance', Appearance::class)->name('settings.appearance');
+/*
+| Authenticated but possibly unverified.
+*/
+Route::middleware('auth')->group(function () {
+    Route::get('/verify-email', VerifyEmail::class)->name('verification.notice');
+    Route::get('/verify-email/{id}/{hash}', VerifyEmailController::class)
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
+    Route::post('/logout', LogoutController::class)->name('logout');
+});
 
-if (app()->environment(['local', 'testing'])) {
-    Route::get('/styleguide', Styleguide::class)->name('styleguide');
-}
+/*
+| Application: authenticated + verified. All tenant data is isolated by the
+| BelongsToUser scope and model policies.
+*/
+Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
+    Route::get('/dashboard', Dashboard::class)->name('dashboard');
+
+    Route::redirect('/settings', '/settings/profile')->name('settings');
+    Route::get('/settings/profile', Profile::class)->name('settings.profile');
+    Route::get('/settings/password', Password::class)->name('settings.password');
+    Route::get('/settings/appearance', Appearance::class)->name('settings.appearance');
+
+    if (app()->environment(['local', 'testing'])) {
+        Route::get('/styleguide', Styleguide::class)->name('styleguide');
+    }
+});

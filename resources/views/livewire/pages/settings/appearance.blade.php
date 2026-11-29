@@ -1,5 +1,6 @@
 <div class="space-y-6">
-    <x-ui.page-header title="Settings" description="Manage how {{ config('tradepilot.name') }} looks and behaves." />
+    <x-ui.page-header title="Settings" description="Manage your profile and account." />
+    @include('livewire.pages.settings._nav')
 
     <x-ui.card title="Appearance" subtitle="Choose a colour theme. Saved on this device.">
         <fieldset x-data>

@@ -53,17 +53,44 @@ Workflow: phase by phase; each phase starts only on an explicit command.
 
 ### Known limitations (by design for Phase 1)
 
-- No authentication yet: app routes are public. Auth + tenancy must ship before any trading data is stored.
+- No authentication yet (resolved in Phase 2).
 - Theme preference is per-device (localStorage) until user profiles exist.
 - Disabled sidebar items and dashboard buttons are placeholders for later phases.
+
+## Phase 2: Database architecture and authentication ✅ Completed (2026-11-29)
+
+### Delivered
+
+- [x] Migrations, models, factories and relationships for: users (profile fields), brokers, trading accounts, trades, trade screenshots, trading strategies, trading notes, trading sessions, risk settings, subscriptions, activity logs. Schema in `docs/DATABASE.md`.
+- [x] Proper foreign keys (cascade / set null / restrict chosen per relation) and indexes; unique broker ticket per account for duplicate prevention.
+- [x] `DECIMAL` for all money, prices and volumes; `App\Support\Decimal` for exact arithmetic (bcmath not required); `trades.net_profit` auto-calculated.
+- [x] Multi-tenant isolation: `BelongsToUser` trait (global scope, owner auto-fill, immutable owner, cross-tenant FK guard), ULID route keys, policies for every model (`OwnedResourcePolicy`), plan-based trading-account limit.
+- [x] Secure registration and login (rate limiting, session regeneration, strong password rule), logout (POST), email verification (signed + throttled), password reset (no enumeration).
+- [x] Profile & settings: profile (email change re-verifies), password change (logs out other devices), appearance, account deletion with password confirmation.
+- [x] Activity log of auth/profile events with secret redaction; append-only.
+- [x] New-user provisioning: Free subscription + default risk settings.
+- [x] Broker rules in the data layer: connector must be supported by the broker (XM can never use the Exness API); sync tokens stored only as SHA-256 hashes; no broker password column anywhere.
+- [x] Realistic deterministic demo data (`DemoDataSeeder`): 2 users, Exness/XM accounts, ~115 trades with P&L derived from real contract specs, sessions, strategies, notes, generated chart screenshots, risk overrides, subscriptions, logs. Balances reconcile exactly.
+- [x] Dashboard shows tenant-scoped account/trade counts; KPIs remain empty until the analytics phase.
+- [x] CI now also runs migrations, seeding and the full suite on MySQL 8.
+
+### Verification
+
+- `php artisan test`: 127 tests, 549 assertions, all passing on SQLite **and** on MariaDB 10.11 (MySQL driver).
+- `php artisan migrate:fresh --seed` on MariaDB: OK. Column types confirmed (`decimal(20,2)`, `decimal(20,8)`, `decimal(16,4)`), unique/foreign keys confirmed with `db:table`.
+- Tenant isolation tests cover all 8 tenant models plus activity logs (scope, policies, owner immutability, cross-tenant references, mass assignment).
+- Browser check: guest redirect to login, demo login, dashboard, settings, logout, mobile register page (no overflow, no console errors).
+
+### Notes
+
+- Mail uses the `log` driver locally; configure SMTP/SES in production `.env`.
+- Theme preference is still per device (the `users.theme` column is ready for syncing later).
 
 ## Remaining work (awaiting phase commands)
 
 Suggested order, to be confirmed by the product owner:
 
-- [ ] Authentication, user profile, tenancy layer (`BelongsToUser` scope, policies, isolation tests)
-- [ ] Trading accounts (broker, connector type, currency, server) with policies
-- [ ] Trades / deals schema (`DECIMAL` columns, unique broker ticket per account)
+- [ ] Trading account management UI (Phase 3, requested)
 - [ ] CSV import (Exness, XM, generic MT5 statements) via shared sync pipeline with duplicate prevention
 - [ ] Sync REST API + per-account tokens; Python `MetaTrader5` bridge and MQL5 EA bridge (read-only)
 - [ ] Optional Exness proprietary API connector

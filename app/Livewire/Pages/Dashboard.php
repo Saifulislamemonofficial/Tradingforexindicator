@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Pages;
 
+use App\Models\Trade;
+use App\Models\TradingAccount;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -9,8 +11,8 @@ use Livewire\Component;
 /**
  * Dashboard shell.
  *
- * Phase 1 ships the layout only. Trading tables do not exist yet, so every
- * KPI is intentionally null and rendered as an empty state. Later phases will
+ * KPIs stay null (empty state) until the analytics phase introduces a
+ * tested metrics service. Later phases will
  * populate these from a DashboardMetrics service that aggregates the
  * authenticated user's own database records. No placeholder numbers.
  */
@@ -58,6 +60,9 @@ class Dashboard extends Component
         return view('livewire.pages.dashboard', [
             'stats' => $this->stats(),
             'brokers' => $this->brokers(),
+            // Plain counts of the authenticated user's own records (tenant-scoped).
+            'accountCount' => TradingAccount::query()->count(),
+            'tradeCount' => Trade::query()->count(),
         ]);
     }
 }

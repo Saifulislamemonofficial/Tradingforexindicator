@@ -73,6 +73,28 @@ return [
     ],
 
     /*
+    | SaaS plans. Prices are DECIMAL strings; limits of null mean unlimited.
+    | Every new user starts on the Free plan.
+    */
+    'plans' => [
+        'free' => [
+            'name' => 'Free',
+            'price' => ['monthly' => '0.00', 'yearly' => '0.00'],
+            'limits' => ['trading_accounts' => 1, 'screenshots_per_trade' => 2, 'ai_reviews_per_month' => 0],
+        ],
+        'pro' => [
+            'name' => 'Pro',
+            'price' => ['monthly' => '19.00', 'yearly' => '190.00'],
+            'limits' => ['trading_accounts' => 5, 'screenshots_per_trade' => 10, 'ai_reviews_per_month' => 50],
+        ],
+        'elite' => [
+            'name' => 'Elite',
+            'price' => ['monthly' => '49.00', 'yearly' => '490.00'],
+            'limits' => ['trading_accounts' => null, 'screenshots_per_trade' => 25, 'ai_reviews_per_month' => null],
+        ],
+    ],
+
+    /*
     | AI coach provider (configurable). Implemented in a later phase.
     */
     'ai' => [
