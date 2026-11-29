@@ -11,7 +11,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(BrokerSeeder::class);
+        $this->call([BrokerSeeder::class, InstrumentSeeder::class]);
 
         if (! app()->isProduction()) {
             $this->call(DemoDataSeeder::class);

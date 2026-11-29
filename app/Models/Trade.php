@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Enums\AssetClass;
 use App\Enums\TradeDirection;
 use App\Enums\TradeSource;
 use App\Enums\TradeStatus;
+use App\Exceptions\TenantViolationException;
 use App\Models\Concerns\BelongsToUser;
 use App\Models\Concerns\HasPublicId;
 use App\Support\Decimal;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -32,7 +36,12 @@ class Trade extends Model
         'position_id', 'symbol', 'direction', 'status', 'source', 'volume', 'open_price',
         'close_price', 'stop_loss', 'take_profit', 'opened_at', 'closed_at', 'commission',
         'swap', 'profit', 'risk_amount', 'rating', 'emotion', 'tags',
+        'instrument_id', 'asset_class', 'conversion_rate', 'pips', 'entry_reason', 'exit_reason',
+        'mistakes', 'lessons_learned', 'personal_notes',
     ];
+
+    /** Emotional states offered in the journal. */
+    public const EMOTIONS = ['calm', 'confident', 'focused', 'neutral', 'anxious', 'fearful', 'greedy', 'impatient', 'frustrated', 'revenge', 'euphoric', 'bored'];
 
     protected function casts(): array
     {
@@ -50,6 +59,10 @@ class Trade extends Model
             'profit' => 'decimal:2',
             'net_profit' => 'decimal:2',
             'risk_amount' => 'decimal:2',
+            'r_multiple' => 'decimal:2',
+            'pips' => 'decimal:2',
+            'conversion_rate' => 'decimal:10',
+            'asset_class' => AssetClass::class,
             'opened_at' => 'datetime',
             'closed_at' => 'datetime',
             'rating' => 'integer',
@@ -61,13 +74,46 @@ class Trade extends Model
     {
         static::saving(function (Trade $trade) {
             $trade->symbol = strtoupper((string) $trade->symbol);
+
+            // Instruments are global or the owner's own override, never another user's.
+            if ($trade->instrument_id !== null && $trade->isDirty('instrument_id')) {
+                $owner = Instrument::query()->whereKey($trade->instrument_id)->value('user_id');
+                $exists = Instrument::query()->whereKey($trade->instrument_id)->exists();
+                if (! $exists || ($owner !== null && (int) $owner !== (int) $trade->user_id)) {
+                    throw new TenantViolationException('Trade cannot use another user\'s instrument.');
+                }
+            }
             $trade->net_profit = self::calculateNetProfit($trade->profit, $trade->commission, $trade->swap);
+            $trade->r_multiple = $trade->status === TradeStatus::Closed
+                ? self::calculateRMultiple($trade->net_profit, $trade->risk_amount)
+                : null;
         });
     }
 
     public static function calculateNetProfit(string|int|null $profit, string|int|null $commission, string|int|null $swap): string
     {
         return Decimal::add($profit, $commission, $swap);
+    }
+
+    /**
+     * net ÷ initial risk, 2 dp half up; null when risk is missing or zero.
+     */
+    public static function calculateRMultiple(string|int|null $netProfit, string|int|null $riskAmount): ?string
+    {
+        if ($netProfit === null || $riskAmount === null || $riskAmount === '') {
+            return null;
+        }
+
+        $risk = BigDecimal::of((string) $riskAmount)->abs();
+
+        return $risk->isPositive()
+            ? (string) BigDecimal::of((string) $netProfit)->dividedBy($risk, 2, RoundingMode::HALF_UP)
+            : null;
+    }
+
+    public function broker(): ?Broker
+    {
+        return $this->tradingAccount?->broker;
     }
 
     public function tenantRelations(): array
@@ -92,6 +138,11 @@ class Trade extends Model
     public function tradingSession(): BelongsTo
     {
         return $this->belongsTo(TradingSession::class);
+    }
+
+    public function instrument(): BelongsTo
+    {
+        return $this->belongsTo(Instrument::class);
     }
 
     public function screenshots(): HasMany

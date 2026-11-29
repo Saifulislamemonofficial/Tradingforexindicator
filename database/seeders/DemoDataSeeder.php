@@ -17,6 +17,7 @@ use App\Enums\TradeSource;
 use App\Enums\TradeStatus;
 use App\Models\ActivityLog;
 use App\Models\Broker;
+use App\Models\Instrument;
 use App\Models\RiskSetting;
 use App\Models\Subscription;
 use App\Models\Trade;
@@ -27,6 +28,8 @@ use App\Models\TradingSession;
 use App\Models\TradingStrategy;
 use App\Models\User;
 use App\Support\Decimal;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Database\Support\MarketData;
 use Illuminate\Database\Seeder;
@@ -186,9 +189,12 @@ class DemoDataSeeder extends Seeder
                     'risk_amount' => $data['risk_amount'],
                     'rating' => mt_rand(2, 5),
                     'emotion' => fake()->randomElement(['calm', 'confident', 'fearful', 'greedy', 'impatient', 'neutral']),
+                    'entry_reason' => fake()->randomElement(['Break and retest of the Asian range high.', 'Bullish engulfing at the H1 50 EMA in an uptrend.', 'Rejection wick at the daily level with RSI divergence.', 'Liquidity sweep of the previous day low.']),
+                    'exit_reason' => fake()->randomElement(['Take profit hit.', 'Stop loss hit.', 'Closed manually before news.', 'Trailing stop triggered.']),
                     'tags' => fake()->randomElements(['a-plus-setup', 'news', 'trend', 'counter-trend', 'early-entry', 'moved-sl', 'followed-plan'], mt_rand(1, 2)),
                 ]);
                 $trade->user_id = $user->id;
+                $this->attachInstrument($trade);
                 $trade->save();
 
                 if (mt_rand(1, 100) <= 25) {
@@ -220,6 +226,7 @@ class DemoDataSeeder extends Seeder
                 'profit' => MarketData::floatingProfit($symbol, $direction, '0.10', $data['open_price'], $data['close_price']),
             ]);
             $trade->user_id = $user->id;
+            $this->attachInstrument($trade);
             $trade->save();
         }
 
@@ -260,6 +267,26 @@ class DemoDataSeeder extends Seeder
                 'user_agent' => 'Mozilla/5.0 (Demo seed)',
                 'created_at' => now()->subDays($i * 3),
             ]);
+        }
+    }
+
+    /**
+     * Link the trade to its instrument spec and store pips.
+     */
+    private function attachInstrument(Trade $trade): void
+    {
+        $instrument = Instrument::query()->whereNull('user_id')->where('symbol', $trade->symbol)->first();
+        if (! $instrument) {
+            return;
+        }
+
+        $trade->instrument_id = $instrument->id;
+        $trade->asset_class = $instrument->asset_class;
+
+        if ($trade->close_price !== null) {
+            $sign = $trade->direction === TradeDirection::Buy ? 1 : -1;
+            $trade->pips = (string) BigDecimal::of($trade->close_price)->minus($trade->open_price)->multipliedBy($sign)
+                ->dividedBy(BigDecimal::of((string) $instrument->pip_size), 2, RoundingMode::HALF_UP);
         }
     }
 

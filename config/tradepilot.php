@@ -77,6 +77,23 @@ return [
         'sync_endpoint' => '/api/v1/sync',
     ],
 
+    /*
+    | Broker symbol aliases mapped to TradePilot instrument symbols before
+    | suffix matching (e.g. "GOLD" at some brokers is XAUUSD).
+    */
+    'symbol_aliases' => [
+        'GOLD' => 'XAUUSD',
+        'SILVER' => 'XAGUSD',
+        'USTEC' => 'NAS100',
+        'NDX100' => 'NAS100',
+        'US100' => 'NAS100',
+        'DJ30' => 'US30',
+        'US500' => 'SPX500',
+        'DE40' => 'GER40',
+        'DAX40' => 'GER40',
+        'FTSE100' => 'UK100',
+    ],
+
     'currencies' => ['USD', 'USC', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD', 'SGD', 'AED', 'INR', 'BDT', 'USDT'],
 
     /*

@@ -105,6 +105,25 @@ Workflow: phase by phase; each phase starts only on an explicit command.
 - 151 tests, 685 assertions passing on SQLite and MariaDB (24 new account/connector tests: creation, validation, MT4/MT5 rules, Exness API gating, duplicates, plan limits, editing, balance locking, isolation, token issuance, disconnect, delete/restore).
 - Browser check: account list (desktop and mobile, no overflow), add-account form with MT4 → CSV switching, MT5 token dialog, no console errors.
 
+## Phase 4: Manual trading journal ✅ Completed (2026-11-29)
+
+### Delivered
+
+- [x] Instrument specifications (`/instruments`): contract size, pip size, currencies and digits for Forex, XAUUSD/XAGUSD, Crypto and Indices; per-user overrides; broker suffix resolution (`XAUUSDm`, `EURUSD.r`).
+- [x] `TradeCalculator`: gross/net profit, account-currency conversion (direct, inverse, manual cross rate), initial risk from stop loss, R-multiple, pips, planned reward:risk, wrong-side SL/TP warnings. Exact decimal maths (`brick/math`).
+- [x] Journal (`/journal`): create, view, edit, delete; fields for account, broker, symbol, asset class, side, entry/exit time and price, SL, TP, volume, gross profit, commission, swap, net profit, initial risk, R-multiple, status, strategy (or new strategy inline), entry reason, exit reason, emotional state, rating, tags, mistakes, lessons learned, personal notes.
+- [x] Live "Calculated" panel while typing; broker-reported gross profit and manual risk overrides.
+- [x] Screenshots on private storage, owner-only route, plan limits, rolled back with a failed save.
+- [x] Search, 10 filters, sortable columns (whitelisted), pagination, filters in the URL.
+- [x] Demo data now links trades to instruments with asset class, pips and reasons.
+- [x] Docs: `docs/TRADE_JOURNAL.md` (formulas and rules).
+- [x] Fixed during testing: exit-before-entry validation was not applied; instrument overrides failed on save (mass assignment); journal list sort headers broke Blade compilation.
+
+### Verification
+
+- 204 tests, 928 assertions passing on SQLite and MariaDB (31 calculator tests with hand-worked values, 22 journal tests: CRUD, validation, timezone, unknown symbol, cross-rate requirement, overrides, duplicates, screenshots, plan limit, filters/search/pagination, isolation).
+- Browser check: journal list, add-trade form with live preview (+$248.60 matches the test), trade details and instruments, on desktop (dark) and mobile (light); no horizontal overflow, no console errors.
+
 ## Remaining work (awaiting phase commands)
 
 Suggested order, to be confirmed by the product owner:
@@ -112,7 +131,6 @@ Suggested order, to be confirmed by the product owner:
 - [ ] CSV import (Exness, XM, generic MT5 statements) via shared sync pipeline with duplicate prevention
 - [ ] Sync REST API + per-account tokens; Python `MetaTrader5` bridge and MQL5 EA bridge (read-only)
 - [ ] Optional Exness proprietary API connector
-- [ ] Trade journal (notes, tags, emotions, screenshots on private storage)
 - [ ] Analytics service + real dashboard metrics and charts, with financial calculation tests
 - [ ] Risk manager (position sizing, daily/weekly loss limits, rule alerts)
 - [ ] AI trading coach (configurable provider)

@@ -26,7 +26,8 @@ users ─┬─< trading_accounts >── brokers (global catalogue)
 | `users` | Accounts + profile (timezone, base currency, theme, `is_admin`, last login) | `email` unique |
 | `brokers` | Exness, XM, Other MT5. Capability flags `supports_mt5`, `supports_proprietary_api`, `supports_csv` | `slug` unique; `RESTRICT` delete while accounts use it |
 | `trading_accounts` | Broker account: number, server, platform, connector, type, currency, leverage, balances, hashed sync token | unique (`user_id`, `broker_id`, `account_number`, `server`); `sync_token_hash` unique; soft deletes; **no password column** |
-| `trades` | Positions: ticket, symbol, direction, volume, prices, SL/TP, times, commission, swap, profit, `net_profit`, risk, rating, emotion, tags | **unique (`trading_account_id`, `broker_ticket`)** for sync duplicate prevention; indexes on (`user_id`, `closed_at`/`symbol`/`status`) |
+| `trades` | Positions: ticket, symbol, direction, volume, prices, SL/TP, times, commission, swap, profit, `net_profit`, risk, rating, emotion, tags; journal fields `instrument_id`, `asset_class`, `conversion_rate`, `r_multiple`, `pips`, `entry_reason`, `exit_reason`, `mistakes`, `lessons_learned`, `personal_notes` | **unique (`trading_account_id`, `broker_ticket`)** for sync duplicate prevention; indexes on (`user_id`, `closed_at`/`symbol`/`status`) |
+| `instruments` | Contract specs (contract size, pip size, currencies, digits). `user_id` NULL = global default, otherwise a private override | unique (`user_id`, `symbol`); trades may only reference global or own rows (model rule) |
 | `trade_screenshots` | Private-disk chart images | cascade with trade |
 | `trading_strategies` | Named playbooks with entry/exit rules | unique (`user_id`, `name`) |
 | `trading_sessions` | A sitting at the charts: plan, review, mood, discipline | index (`user_id`, `session_date`) |
@@ -37,7 +38,7 @@ users ─┬─< trading_accounts >── brokers (global catalogue)
 
 ## Calculation rules
 
-- `trades.net_profit = profit + commission + swap`, recalculated on every save with exact decimal arithmetic (`App\Support\Decimal`, integer minor units, no floats).
+- `trades.net_profit = profit + commission + swap`, recalculated on every save with exact decimal arithmetic (`App\Support\Decimal`, integer minor units, no floats). `r_multiple = net_profit / risk_amount` for closed trades. Gross profit, risk and pips come from `TradeCalculator` (see `docs/TRADE_JOURNAL.md`).
 - Demo balances: `current_balance = initial_balance + Σ net_profit(closed)`, `current_equity = current_balance + Σ net_profit(open)` (verified by `DemoSeederTest`).
 
 ## Seeding

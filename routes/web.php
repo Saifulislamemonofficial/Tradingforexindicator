@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\ScreenshotController;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
@@ -9,6 +10,8 @@ use App\Livewire\Auth\ResetPassword;
 use App\Livewire\Auth\VerifyEmail;
 use App\Livewire\Pages\Accounts;
 use App\Livewire\Pages\Dashboard;
+use App\Livewire\Pages\Instruments;
+use App\Livewire\Pages\Journal;
 use App\Livewire\Pages\Settings\Appearance;
 use App\Livewire\Pages\Settings\Password;
 use App\Livewire\Pages\Settings\Profile;
@@ -48,6 +51,13 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('/accounts', Accounts\Index::class)->name('accounts.index');
     Route::get('/accounts/create', Accounts\Create::class)->name('accounts.create');
     Route::get('/accounts/{account}/edit', Accounts\Edit::class)->name('accounts.edit');
+
+    Route::get('/journal', Journal\Index::class)->name('journal.index');
+    Route::get('/journal/create', Journal\Create::class)->name('journal.create');
+    Route::get('/journal/{trade}', Journal\Show::class)->name('journal.show');
+    Route::get('/journal/{trade}/edit', Journal\Edit::class)->name('journal.edit');
+    Route::get('/screenshots/{screenshot}', ScreenshotController::class)->name('screenshots.show');
+    Route::get('/instruments', Instruments\Index::class)->name('instruments.index');
 
     Route::redirect('/settings', '/settings/profile')->name('settings');
     Route::get('/settings/profile', Profile::class)->name('settings.profile');
