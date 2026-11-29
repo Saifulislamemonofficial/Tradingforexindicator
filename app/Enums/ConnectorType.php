@@ -19,6 +19,6 @@ enum ConnectorType: string
 
     public function label(): string
     {
-        return ucwords(str_replace('_', ' ', $this->value));
+        return (string) config("tradepilot.connectors.{$this->value}.label", $this->value);
     }
 }

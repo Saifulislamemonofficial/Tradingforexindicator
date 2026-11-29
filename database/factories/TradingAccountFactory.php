@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\AccountType;
 use App\Enums\ConnectorType;
+use App\Enums\Platform;
 use App\Models\Broker;
 use App\Models\TradingAccount;
 use App\Models\User;
@@ -22,7 +23,7 @@ class TradingAccountFactory extends Factory
             'name' => fake()->randomElement(['Main', 'Swing', 'Scalping', 'Prop challenge']).' account',
             'account_number' => (string) fake()->unique()->numberBetween(10_000_000, 99_999_999),
             'server' => 'MT5-Real'.fake()->numberBetween(1, 30),
-            'platform' => 'mt5',
+            'platform' => Platform::Mt5,
             'connector' => ConnectorType::Mt5,
             'account_type' => AccountType::Live,
             'currency' => 'USD',

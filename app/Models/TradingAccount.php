@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\AccountType;
+use App\Enums\ConnectionStatus;
 use App\Enums\ConnectorType;
+use App\Enums\Platform;
 use App\Models\Concerns\BelongsToUser;
 use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -25,7 +27,7 @@ class TradingAccount extends Model
     use BelongsToUser, HasFactory, HasPublicId, SoftDeletes;
 
     protected $fillable = [
-        'broker_id', 'name', 'account_number', 'server', 'platform', 'connector',
+        'broker_id', 'name', 'account_number', 'server', 'platform', 'connector', 'bridge_type',
         'account_type', 'currency', 'leverage', 'initial_balance', 'current_balance',
         'current_equity', 'is_active',
     ];
@@ -36,6 +38,8 @@ class TradingAccount extends Model
     {
         return [
             'connector' => ConnectorType::class,
+            'platform' => Platform::class,
+            'connection_status' => ConnectionStatus::class,
             'account_type' => AccountType::class,
             'initial_balance' => 'decimal:2',
             'current_balance' => 'decimal:2',
@@ -43,14 +47,33 @@ class TradingAccount extends Model
             'leverage' => 'integer',
             'is_active' => 'boolean',
             'last_synced_at' => 'datetime',
+            'sync_token_issued_at' => 'datetime',
+            'connected_at' => 'datetime',
+            'disconnected_at' => 'datetime',
         ];
     }
 
     protected static function booted(): void
     {
+        static::creating(function (TradingAccount $account) {
+            if ($account->getRawOriginal('connection_status') === null && ! $account->isDirty('connection_status')) {
+                $account->connection_status = $account->connector === ConnectorType::Csv
+                    ? ConnectionStatus::Manual
+                    : ConnectionStatus::NotConnected;
+            }
+        });
+
         static::saving(function (TradingAccount $account) {
             $account->server ??= '';
             $account->currency = strtoupper((string) $account->currency);
+            $account->platform ??= Platform::Mt5;
+
+            // Platform rule: MT4 has no bridge, so only CSV import is allowed.
+            if ($account->connector && ! in_array($account->connector, $account->platform->connectors(), true)) {
+                throw new InvalidArgumentException(
+                    "{$account->platform->label()} accounts cannot use the {$account->connector->value} connector."
+                );
+            }
 
             // Broker rule: a connector may only be used if the broker supports it
             // (e.g. the Exness proprietary API is never available to XM accounts).
@@ -90,14 +113,24 @@ class TradingAccount extends Model
     public function issueSyncToken(): string
     {
         $plain = 'tp_'.Str::random(48);
-        $this->forceFill(['sync_token_hash' => hash('sha256', $plain)])->save();
+        $this->forceFill(['sync_token_hash' => hash('sha256', $plain), 'sync_token_issued_at' => now()])->save();
 
         return $plain;
     }
 
     public function revokeSyncToken(): void
     {
-        $this->forceFill(['sync_token_hash' => null])->save();
+        $this->forceFill(['sync_token_hash' => null, 'sync_token_issued_at' => null])->save();
+    }
+
+    public function hasSyncToken(): bool
+    {
+        return $this->sync_token_hash !== null;
+    }
+
+    public function isAutomatic(): bool
+    {
+        return $this->connector !== ConnectorType::Csv;
     }
 
     public static function findBySyncToken(string $plain): ?self

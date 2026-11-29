@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Listeners\RecordAuthenticationActivity;
+use App\Services\Brokers\ConnectorRegistry;
 use App\Support\Navigation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
@@ -14,6 +15,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(Navigation::class, fn () => Navigation::fromConfig());
+        $this->app->singleton(ConnectorRegistry::class);
     }
 
     public function boot(): void

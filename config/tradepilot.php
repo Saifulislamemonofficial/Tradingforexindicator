@@ -47,12 +47,37 @@ return [
             'label' => 'Exness proprietary API',
             'description' => 'Optional connector for Exness accounts that explicitly support it. Separate from MT5.',
             'optional' => true,
+            // Not implemented yet. Stays disabled until the official API
+            // integration is built and verified; MT5 accounts never fall back to it.
+            'enabled' => (bool) env('TRADEPILOT_EXNESS_API_ENABLED', false),
         ],
         'csv' => [
             'label' => 'CSV import',
             'description' => 'Manual statement import. Available for every broker as a fallback.',
         ],
     ],
+
+    /*
+    | Trading platforms. Only MT5 has an automated bridge; MT4 uses CSV import.
+    */
+    'platforms' => [
+        'mt5' => ['label' => 'MetaTrader 5', 'connectors' => ['mt5', 'exness_api', 'csv']],
+        'mt4' => ['label' => 'MetaTrader 4', 'connectors' => ['csv']],
+    ],
+
+    /*
+    | MT5 bridge (Phase 5). The bridge runs next to the trader's MT5 terminal
+    | and pushes read-only data using a per-account token.
+    */
+    'mt5_bridge' => [
+        'types' => [
+            'python' => 'Python (MetaTrader5 package)',
+            'mql5_ea' => 'MQL5 Expert Advisor',
+        ],
+        'sync_endpoint' => '/api/v1/sync',
+    ],
+
+    'currencies' => ['USD', 'USC', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD', 'SGD', 'AED', 'INR', 'BDT', 'USDT'],
 
     /*
     | Supported brokers and the connectors each one may use.

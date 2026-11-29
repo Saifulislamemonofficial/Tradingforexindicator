@@ -7,6 +7,7 @@ use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Auth\ResetPassword;
 use App\Livewire\Auth\VerifyEmail;
+use App\Livewire\Pages\Accounts;
 use App\Livewire\Pages\Dashboard;
 use App\Livewire\Pages\Settings\Appearance;
 use App\Livewire\Pages\Settings\Password;
@@ -43,6 +44,10 @@ Route::middleware('auth')->group(function () {
 */
 Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
+
+    Route::get('/accounts', Accounts\Index::class)->name('accounts.index');
+    Route::get('/accounts/create', Accounts\Create::class)->name('accounts.create');
+    Route::get('/accounts/{account}/edit', Accounts\Edit::class)->name('accounts.edit');
 
     Route::redirect('/settings', '/settings/profile')->name('settings');
     Route::get('/settings/profile', Profile::class)->name('settings.profile');

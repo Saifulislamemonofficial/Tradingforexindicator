@@ -4,9 +4,11 @@ namespace Database\Seeders;
 
 use App\Actions\ProvisionNewUser;
 use App\Enums\AccountType;
+use App\Enums\ConnectionStatus;
 use App\Enums\ConnectorType;
 use App\Enums\MarketSession;
 use App\Enums\NoteType;
+use App\Enums\Platform;
 use App\Enums\ScreenshotType;
 use App\Enums\SubscriptionPlan;
 use App\Enums\SubscriptionStatus;
@@ -268,7 +270,7 @@ class DemoDataSeeder extends Seeder
             'name' => $name,
             'account_number' => (string) mt_rand(10_000_000, 99_999_999),
             'server' => $server,
-            'platform' => 'mt5',
+            'platform' => Platform::Mt5,
             'connector' => ConnectorType::Mt5,
             'account_type' => $type,
             'currency' => 'USD',
@@ -278,8 +280,16 @@ class DemoDataSeeder extends Seeder
             'current_equity' => $balance,
         ]);
         $account->user_id = $user->id;
-        $account->last_synced_at = now()->subMinutes(mt_rand(2, 30));
+        $account->bridge_type = 'python';
         $account->save();
+
+        // Simulate an MT5 bridge that is already set up (token hash only).
+        $account->issueSyncToken();
+        $account->forceFill([
+            'connection_status' => ConnectionStatus::Connected,
+            'connected_at' => now()->subDays(50),
+            'last_synced_at' => now()->subMinutes(mt_rand(2, 30)),
+        ])->save();
 
         return $account;
     }

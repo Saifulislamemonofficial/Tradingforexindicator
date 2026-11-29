@@ -66,3 +66,10 @@ export default function registerThemeStore(Alpine) {
         },
     });
 }
+
+// wire:navigate replaces the <html> attributes with the server's markup,
+// which has no theme class. Re-apply the saved theme on every swap.
+document.addEventListener('livewire:navigating', (event) => {
+    event.detail?.onSwap?.(() => applyTheme(readPreference()));
+});
+document.addEventListener('livewire:navigated', () => applyTheme(readPreference()));

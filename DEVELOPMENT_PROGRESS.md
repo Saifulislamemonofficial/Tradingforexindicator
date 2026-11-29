@@ -86,11 +86,29 @@ Workflow: phase by phase; each phase starts only on an explicit command.
 - Mail uses the `log` driver locally; configure SMTP/SES in production `.env`.
 - Theme preference is still per device (the `users.theme` column is ready for syncing later).
 
+## Phase 3: Multi-broker account management ✅ Completed (2026-11-29)
+
+### Delivered
+
+- [x] Trading accounts module (`/accounts`): list, add, edit, disconnect, delete, for Exness, XM and generic MT5 brokers; multiple accounts per user (plan limit enforced: Free 1, Pro 5, Elite unlimited).
+- [x] Fields: broker, platform (MT4/MT5), nickname, account number, server, currency, account type (Demo/Real), leverage, starting balance, current balance and equity, active flag, connection status, last sync time, trade count.
+- [x] `BrokerConnector` interface + `ConnectorRegistry`; `Mt5BridgeConnector` (primary for all MT5 brokers), `CsvImportConnector` (all brokers, only option for MT4), `ExnessApiConnector` (separate, optional, disabled placeholder). Docs: `docs/BROKER_CONNECTORS.md`.
+- [x] Connection lifecycle columns (`connection_status`, `bridge_type`, `sync_token_issued_at`, `connected_at`, `disconnected_at`, `last_sync_error`).
+- [x] MT5 sync preparation: one-time bridge token (SHA-256 hash only), setup instructions, normalised `AccountSnapshotData`/`TradeData` DTOs, `PullsAccountData` contract, sync endpoint config.
+- [x] Disconnect keeps history; delete is a soft delete that revokes the token; re-adding restores the account and its trades.
+- [x] No password field anywhere in the account flow (tested); connected MT5 balances cannot be overwritten manually.
+- [x] Every account action is authorised by policy and resolved through the tenant scope (foreign accounts are 404).
+- [x] Fixed: theme was lost after `wire:navigate` page changes (Phase 1 bug).
+
+### Verification
+
+- 151 tests, 685 assertions passing on SQLite and MariaDB (24 new account/connector tests: creation, validation, MT4/MT5 rules, Exness API gating, duplicates, plan limits, editing, balance locking, isolation, token issuance, disconnect, delete/restore).
+- Browser check: account list (desktop and mobile, no overflow), add-account form with MT4 → CSV switching, MT5 token dialog, no console errors.
+
 ## Remaining work (awaiting phase commands)
 
 Suggested order, to be confirmed by the product owner:
 
-- [ ] Trading account management UI (Phase 3, requested)
 - [ ] CSV import (Exness, XM, generic MT5 statements) via shared sync pipeline with duplicate prevention
 - [ ] Sync REST API + per-account tokens; Python `MetaTrader5` bridge and MQL5 EA bridge (read-only)
 - [ ] Optional Exness proprietary API connector

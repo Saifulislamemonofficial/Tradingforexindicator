@@ -18,6 +18,7 @@ enum AccountType: string
 
     public function label(): string
     {
-        return ucwords(str_replace('_', ' ', $this->value));
+        // Stored as "live"; shown to traders as "Real".
+        return $this === self::Live ? 'Real' : 'Demo';
     }
 }

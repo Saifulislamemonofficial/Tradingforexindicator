@@ -27,7 +27,7 @@ return [
     [
         'heading' => 'Trading',
         'items' => [
-            ['label' => 'Trading Accounts', 'route' => null, 'icon' => 'wallet', 'phase' => null],
+            ['label' => 'Trading Accounts', 'route' => 'accounts.index', 'icon' => 'wallet', 'phase' => 3],
             ['label' => 'Trade Journal', 'route' => null, 'icon' => 'book-open', 'phase' => null],
             ['label' => 'Import (CSV)', 'route' => null, 'icon' => 'arrow-up-tray', 'phase' => null],
         ],
