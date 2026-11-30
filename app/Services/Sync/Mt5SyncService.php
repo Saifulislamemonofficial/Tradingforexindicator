@@ -145,6 +145,14 @@ class Mt5SyncService
             'sync_requested' => $account->sync_requested_at !== null,
             'history_days_default' => (int) config('tradepilot.mt5_bridge.initial_history_days', 365),
             'server_time' => now()->toIso8601String(),
+            // Price data for market analysis (closed candles only), chosen by the user in TradePilot.
+            'market_data' => [
+                'endpoint' => '/api/v1/market/candles',
+                'symbols' => array_values($account->market_watchlist['symbols'] ?? []),
+                'timeframes' => array_values($account->market_watchlist['timeframes'] ?? []),
+                'candles' => (int) config('tradepilot.analysis.bridge_candles', 300),
+                'interval_seconds' => (int) config('tradepilot.analysis.bridge_interval_seconds', 300),
+            ],
         ];
     }
 

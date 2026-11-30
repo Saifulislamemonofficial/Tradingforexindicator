@@ -24,4 +24,11 @@ Run the tests (any OS, no MetaTrader needed): `python -m unittest discover -s te
 2. Tools → Options → Expert Advisors → allow WebRequest for your TradePilot URL.
 3. Attach to any chart and paste the bridge token.
 
-Protocol and data rules: `docs/MT5_SYNC.md`.
+## Price candles for market analysis (version 1.1)
+
+Both bridges also send closed OHLC candles for the symbols and timeframes you
+pick in TradePilot (Market Analysis → Price data from MT5). Nothing to
+configure here: the list comes from TradePilot. Only closed bars are sent, and
+no trading function exists in either bridge.
+
+Protocol and data rules: `docs/MT5_SYNC.md` and `docs/MARKET_ANALYSIS.md`.

@@ -19,6 +19,7 @@ def deal(**kw):
 class FakeApi:
     def __init__(self, last_deal_at=None):
         self.pushed = []
+        self.candles = []
         self.last_deal_at = last_deal_at
 
     def status(self):
@@ -27,6 +28,10 @@ class FakeApi:
     def push(self, body):
         self.pushed.append(body)
         return {"status": "success"}
+
+    def push_candles(self, body):
+        self.candles.append(body)
+        return {"series": []}
 
 
 class FakeMt5:
@@ -55,6 +60,19 @@ class FakeMt5:
 
     def last_error(self):
         return (0, "ok")
+
+    TIMEFRAME_H1 = 16385
+    TIMEFRAME_D1 = 16408
+
+    def symbol_info(self, symbol):
+        return SimpleNamespace(digits=2 if symbol.startswith("XAU") else 5)
+
+    def copy_rates_from_pos(self, symbol, timeframe, start, count):
+        self.calls.append(("copy_rates_from_pos", symbol, timeframe, start, count))
+        return [
+            {"time": 1795168800, "open": 2650.1, "high": 2655.0, "low": 2648.3, "close": 2652.7, "tick_volume": 1500},
+            {"time": 1795172400, "open": 2652.7, "high": 2653.9, "low": 2649.95, "close": 2651.05, "tick_volume": 1320},
+        ]
 
 
 class MappingTest(unittest.TestCase):
@@ -140,6 +158,30 @@ class SyncTest(unittest.TestCase):
         tb.Bridge(mt5, FakeApi(last_deal_at="2026-11-20T10:00:00+00:00"), self.cfg()).sync_once()
         _, date_from, _ = mt5.calls[0]
         self.assertEqual(date_from.isoformat(), "2026-11-18T10:00:00")
+
+    def test_rates_to_candles(self):
+        candles = tb.rates_to_candles([{"time": 1795168800, "open": 1.1, "high": 1.100250000001, "low": 1.0999, "close": 1.10012, "tick_volume": 7}], 5)
+        self.assertEqual(candles, [{"time": 1795168800, "open": "1.10000", "high": "1.10025", "low": "1.09990", "close": "1.10012", "tick_volume": 7}])
+
+    def test_market_data_sends_closed_candles_for_chosen_series(self):
+        api, mt5 = FakeApi(), FakeMt5()
+        status = {"market_data": {"symbols": ["XAUUSDm"], "timeframes": ["H1", "D1", "X9"], "candles": 300, "interval_seconds": 300}}
+        bridge = tb.Bridge(mt5, api, self.cfg())
+
+        self.assertEqual(bridge.sync_market_data(status), 2)
+        body = api.candles[0]
+        self.assertEqual(body["utc_offset_seconds"], 0)
+        self.assertEqual([(s["symbol"], s["timeframe"]) for s in body["series"]], [("XAUUSDm", "H1"), ("XAUUSDm", "D1")])
+        self.assertEqual(body["series"][0]["candles"][1]["low"], "2649.95")
+        # Position 1 = the forming candle is skipped.
+        self.assertEqual([c[3] for c in mt5.calls if c[0] == "copy_rates_from_pos"], [1, 1])
+        # Not again before the interval passes.
+        self.assertEqual(bridge.sync_market_data(status), 0)
+
+    def test_market_data_skipped_without_watchlist(self):
+        api = FakeApi()
+        self.assertEqual(tb.Bridge(FakeMt5(), api, self.cfg()).sync_market_data({"market_data": {"symbols": [], "timeframes": ["H1"]}}), 0)
+        self.assertEqual(api.candles, [])
 
     def test_no_order_functions_in_source(self):
         source = Path(tb.__file__).read_text(encoding="utf-8")

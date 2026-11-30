@@ -3,7 +3,9 @@
 //| Read-only exporter for TradePilot.                               |
 //|                                                                  |
 //| Sends balance, equity, open positions and deal history of the    |
-//| logged-in account to TradePilot over HTTPS.                      |
+//| logged-in account to TradePilot over HTTPS, plus closed OHLC     |
+//| candles of the symbols/timeframes chosen in TradePilot (Market   |
+//| Analysis page).                                                  |
 //|                                                                  |
 //| Safety:                                                          |
 //|  - Contains no trading code: it never places, modifies or closes |
@@ -18,19 +20,22 @@
 //| listed URL" and add your TradePilot URL. Attach to any chart.    |
 //+------------------------------------------------------------------+
 #property copyright   "TradePilot"
-#property version     "1.00"
-#property description "Read-only: exports account, positions and deals to TradePilot. Never trades."
+#property version     "1.10"
+#property description "Read-only: exports account, positions, deals and price candles to TradePilot. Never trades."
 
 input string InpBaseUrl     = "https://app.example.com"; // TradePilot URL (https only)
 input string InpToken       = "";                        // Bridge token (tp_...)
 input int    InpSyncSeconds = 60;                        // Full sync interval (seconds)
 input int    InpPollSeconds = 30;                        // Check for "Sync now" requests (seconds)
 input int    InpHistoryDays = 365;                       // History on first sync (days)
+input int    InpCandleCount = 300;                       // Closed candles per symbol/timeframe for analysis
 
-#define BRIDGE_VERSION "1.0.0"
+#define BRIDGE_VERSION "1.1.0"
 #define BATCH_SIZE     1000
+#define MAX_SERIES     20
 
 datetime g_lastSync = 0;
+datetime g_lastCandles = 0;
 
 //+------------------------------------------------------------------+
 int OnInit()
@@ -68,11 +73,117 @@ void OnTimer()
      }
 
    bool requested = StringFind(status, "\"sync_requested\":true") >= 0;
-   if(!requested && TimeLocal() - g_lastSync < InpSyncSeconds)
+   if(requested || TimeLocal() - g_lastSync >= InpSyncSeconds)
+     {
+      if(SyncNow(status, requested))
+         g_lastSync = TimeLocal();
+     }
+
+   SendCandles(status);
+  }
+
+//+------------------------------------------------------------------+
+//| Closed candles for market analysis (symbols/timeframes come from |
+//| the user's choice in TradePilot, returned by the status call).   |
+//+------------------------------------------------------------------+
+void SendCandles(const string status)
+  {
+   string symbols[];
+   string tfs[];
+   if(JsonArray(status, "symbols", symbols) == 0 || JsonArray(status, "timeframes", tfs) == 0)
       return;
 
-   if(SyncNow(status, requested))
-      g_lastSync = TimeLocal();
+   int interval = (int)StringToInteger(JsonNumber(status, "interval_seconds"));
+   if(interval < 60)
+      interval = 300;
+   if(TimeLocal() - g_lastCandles < interval)
+      return;
+
+   int offset = UtcOffsetSeconds();
+   int count = MathMax(50, MathMin(InpCandleCount, 1000));
+   string series = "";
+   int inBatch = 0;
+   bool ok = true;
+
+   for(int s = 0; s < ArraySize(symbols); s++)
+     {
+      string sym = symbols[s];
+      if(!SymbolSelect(sym, true))
+        {
+         Print("TradePilot: symbol ", sym, " is not in this terminal; check the Market Watch name.");
+         continue;
+        }
+      int digits = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
+      for(int t = 0; t < ArraySize(tfs); t++)
+        {
+         ENUM_TIMEFRAMES period = TimeframeFromName(tfs[t]);
+         if(period == PERIOD_CURRENT)
+            continue;
+         MqlRates rates[];
+         ArraySetAsSeries(rates, false);
+         // Start at 1: skip the candle that is still forming.
+         int got = CopyRates(sym, period, 1, count, rates);
+         if(got <= 0)
+           {
+            Print("TradePilot: no ", sym, " ", tfs[t], " candles yet (error ", GetLastError(), ").");
+            continue;
+           }
+         string candles = "";
+         for(int i = 0; i < got; i++)
+           {
+            if(i > 0)
+               candles += ",";
+            candles += "{\"time\":" + IntegerToString((long)rates[i].time)
+                       + ",\"open\":\"" + DoubleToString(rates[i].open, digits) + "\""
+                       + ",\"high\":\"" + DoubleToString(rates[i].high, digits) + "\""
+                       + ",\"low\":\"" + DoubleToString(rates[i].low, digits) + "\""
+                       + ",\"close\":\"" + DoubleToString(rates[i].close, digits) + "\""
+                       + ",\"tick_volume\":" + IntegerToString(rates[i].tick_volume) + "}";
+           }
+         if(series != "")
+            series += ",";
+         series += "{\"symbol\":\"" + Esc(sym) + "\",\"timeframe\":\"" + tfs[t] + "\",\"candles\":[" + candles + "]}";
+         if(++inBatch == MAX_SERIES)
+           {
+            ok = PostCandles(series, offset) && ok;
+            series = "";
+            inBatch = 0;
+           }
+        }
+     }
+   if(series != "")
+      ok = PostCandles(series, offset) && ok;
+   if(ok)
+      g_lastCandles = TimeLocal();
+  }
+
+//+------------------------------------------------------------------+
+bool PostCandles(const string series, const int offset)
+  {
+   string body = "{\"bridge\":{\"type\":\"mql5_ea\",\"version\":\"" + BRIDGE_VERSION + "\"},"
+                 + "\"utc_offset_seconds\":" + IntegerToString(offset) + ","
+                 + "\"series\":[" + series + "]}";
+   string response;
+   int code = Http("POST", "/api/v1/market/candles", body, response);
+   if(code != 200)
+     {
+      Print("TradePilot: sending candles failed (HTTP ", code, "): ", StringSubstr(response, 0, 300));
+      return(false);
+     }
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+ENUM_TIMEFRAMES TimeframeFromName(const string name)
+  {
+   if(name == "M5")  return PERIOD_M5;
+   if(name == "M15") return PERIOD_M15;
+   if(name == "M30") return PERIOD_M30;
+   if(name == "H1")  return PERIOD_H1;
+   if(name == "H4")  return PERIOD_H4;
+   if(name == "D1")  return PERIOD_D1;
+   if(name == "W1")  return PERIOD_W1;
+   return PERIOD_CURRENT;
   }
 
 //+------------------------------------------------------------------+
@@ -274,6 +385,48 @@ string JsonString(const string json, const string key)
    pos += StringLen(needle);
    int end = StringFind(json, "\"", pos);
    return end > pos ? StringSubstr(json, pos, end - pos) : "";
+  }
+
+//| Values of a flat JSON string array, e.g. "symbols":["A","B"].     |
+int JsonArray(const string json, const string key, string &out[])
+  {
+   ArrayResize(out, 0);
+   string needle = "\"" + key + "\":[";
+   int pos = StringFind(json, needle);
+   if(pos < 0)
+      return 0;
+   pos += StringLen(needle);
+   int end = StringFind(json, "]", pos);
+   if(end <= pos)
+      return 0;
+   string parts[];
+   int n = StringSplit(StringSubstr(json, pos, end - pos), ',', parts);
+   for(int i = 0; i < n; i++)
+     {
+      string v = parts[i];
+      StringReplace(v, "\"", "");
+      StringTrimLeft(v);
+      StringTrimRight(v);
+      if(v == "")
+         continue;
+      int size = ArraySize(out);
+      ArrayResize(out, size + 1);
+      out[size] = v;
+     }
+   return ArraySize(out);
+  }
+
+string JsonNumber(const string json, const string key)
+  {
+   string needle = "\"" + key + "\":";
+   int pos = StringFind(json, needle);
+   if(pos < 0)
+      return "";
+   pos += StringLen(needle);
+   int end = pos;
+   while(end < StringLen(json) && StringGetCharacter(json, end) >= '0' && StringGetCharacter(json, end) <= '9')
+      end++;
+   return StringSubstr(json, pos, end - pos);
   }
 
 //+------------------------------------------------------------------+
