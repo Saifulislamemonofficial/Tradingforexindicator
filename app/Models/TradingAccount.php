@@ -52,6 +52,7 @@ class TradingAccount extends Model
             'disconnected_at' => 'datetime',
             'sync_requested_at' => 'datetime',
             'last_heartbeat_at' => 'datetime',
+            'market_watchlist' => 'array',
         ];
     }
 

@@ -69,6 +69,22 @@ return [
     | MT5 bridge (Phase 5). The bridge runs next to the trader's MT5 terminal
     | and pushes read-only data using a per-account token.
     */
+    /*
+    | Market analysis (Phase 13): price candles come from the user's own MT5
+    | bridge/EA or a CSV upload. Suggestions are rule-based ideas, not advice.
+    */
+    'analysis' => [
+        'bridge_candles' => 300,          // closed bars the bridge sends per series each time
+        'bridge_interval_seconds' => 300, // how often the bridge sends candles
+        'max_series_per_push' => 20,
+        'max_candles_per_series' => 1000,
+        'max_watchlist_symbols' => 10,
+        'keep_candles' => 3000,           // newest bars kept per series
+        'analyze_candles' => 400,         // newest bars used for one analysis
+        'csv_max_rows' => 5000,
+        'csv_max_kb' => 4096,
+    ],
+
     'mt5_bridge' => [
         'types' => [
             'python' => 'Python (MetaTrader5 package)',

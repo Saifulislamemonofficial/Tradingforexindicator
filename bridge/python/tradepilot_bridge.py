@@ -4,7 +4,9 @@ TradePilot MT5 bridge (read-only).
 
 Runs on Windows next to a MetaTrader 5 terminal that YOU have logged in to.
 It reads balance, equity, open positions and deal history with the official
-MetaTrader5 Python package and sends them to TradePilot over HTTPS.
+MetaTrader5 Python package and sends them to TradePilot over HTTPS. For
+market analysis it also sends closed OHLC candles of the symbols and
+timeframes you choose in TradePilot (Market Analysis page).
 
 Safety by design:
   * It never asks for, reads or stores your MT5 password. The terminal must
@@ -38,7 +40,7 @@ from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import urlparse
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 KEYRING_SERVICE = "TradePilot MT5 Bridge"
 CONFIG_FILE = Path(__file__).with_name("config.ini")
 BATCH_SIZE = 1000
@@ -51,6 +53,12 @@ DEAL_TYPES = {
 }
 DEAL_ENTRIES = {0: "in", 1: "out", 2: "inout", 3: "out_by"}
 POSITION_TYPES = {0: "buy", 1: "sell"}
+# Timeframe names used by TradePilot -> MetaTrader5 package constants.
+TIMEFRAMES = {
+    "M5": "TIMEFRAME_M5", "M15": "TIMEFRAME_M15", "M30": "TIMEFRAME_M30",
+    "H1": "TIMEFRAME_H1", "H4": "TIMEFRAME_H4", "D1": "TIMEFRAME_D1", "W1": "TIMEFRAME_W1",
+}
+MAX_SERIES_PER_PUSH = 20
 
 log = logging.getLogger("tradepilot")
 
@@ -136,6 +144,22 @@ def estimate_utc_offset(server_time: int, utc_now: float, max_tick_age: int = 18
     if age > max_tick_age or abs(offset) > 14 * 3600:
         return None
     return offset
+
+
+def rates_to_candles(rates: Iterable[Any], digits: int) -> list[dict[str, Any]]:
+    """MT5 rates (copy_rates_from_pos rows) -> candle payloads. Times stay in server time."""
+    places = max(0, min(int(digits), 10))
+    candles = []
+    for rate in rates:
+        candles.append({
+            "time": int(rate["time"]),
+            "open": dec(rate["open"], places),
+            "high": dec(rate["high"], places),
+            "low": dec(rate["low"], places),
+            "close": dec(rate["close"], places),
+            "tick_volume": int(rate["tick_volume"]),
+        })
+    return candles
 
 
 def batches(items: list[dict[str, Any]], size: int = BATCH_SIZE) -> Iterable[list[dict[str, Any]]]:
@@ -235,7 +259,8 @@ class Api:
     def __init__(self, url: str, token: str, allow_http: bool = False):
         import requests
 
-        self.base = check_url(url, allow_http) + "/api/v1/sync"
+        self.root = check_url(url, allow_http)
+        self.base = self.root + "/api/v1/sync"
         self.session = requests.Session()
         self.session.headers.update({
             "Authorization": f"Bearer {token}",
@@ -261,6 +286,9 @@ class Api:
     def push(self, body: dict[str, Any]) -> dict[str, Any]:
         return self._check(self.session.post(self.base, json=body, timeout=120))
 
+    def push_candles(self, body: dict[str, Any]) -> dict[str, Any]:
+        return self._check(self.session.post(self.root + "/api/v1/market/candles", json=body, timeout=120))
+
     def report_error(self, message: str) -> None:
         try:
             self.session.post(self.base + "/error", json={"message": message[:1000]}, timeout=30)
@@ -284,6 +312,7 @@ class Bridge:
         self.api = api
         self.cfg = cfg
         self.last_offset: int | None = None
+        self.last_market_sync = 0.0
 
     def utc_offset(self, symbols: list[str]) -> int:
         if self.cfg.utc_offset_hours is not None:
@@ -340,6 +369,45 @@ class Bridge:
         log.info("Synced %s deals, %s open positions", len(deal_items), len(position_items))
         return results
 
+    def sync_market_data(self, status: dict[str, Any], force: bool = False) -> int:
+        """Send closed candles for the symbols/timeframes chosen in TradePilot. Returns series sent."""
+        market = status.get("market_data") or {}
+        symbols = [s for s in market.get("symbols") or [] if s]
+        timeframes = [t for t in market.get("timeframes") or [] if t in TIMEFRAMES]
+        interval = max(60, int(market.get("interval_seconds") or 300))
+        if not symbols or not timeframes:
+            return 0
+        if not force and time.time() - self.last_market_sync < interval:
+            return 0
+
+        count = max(50, min(int(market.get("candles") or 300), 1000))
+        offset = self.utc_offset(symbols)
+        series: list[dict[str, Any]] = []
+        for symbol in symbols:
+            if not self.mt5.symbol_select(symbol, True):
+                log.warning("Symbol %s is not available in this terminal; check the name in Market Watch.", symbol)
+                continue
+            info = self.mt5.symbol_info(symbol)
+            digits = int(getattr(info, "digits", 5)) if info is not None else 5
+            for tf in timeframes:
+                # Start at position 1: skip the candle that is still forming.
+                rates = self.mt5.copy_rates_from_pos(symbol, getattr(self.mt5, TIMEFRAMES[tf]), 1, count)
+                if rates is None or len(rates) == 0:
+                    log.warning("No %s %s candles: %s", symbol, tf, self.mt5.last_error())
+                    continue
+                series.append({"symbol": symbol, "timeframe": tf, "candles": rates_to_candles(rates, digits)})
+
+        for start in range(0, len(series), MAX_SERIES_PER_PUSH):
+            self.api.push_candles({
+                "bridge": {"type": "python", "version": VERSION},
+                "utc_offset_seconds": offset,
+                "series": series[start:start + MAX_SERIES_PER_PUSH],
+            })
+        self.last_market_sync = time.time()
+        if series:
+            log.info("Sent candles for %s series", len(series))
+        return len(series)
+
     def run(self) -> None:
         last_sync = 0.0
         delay = self.cfg.poll_seconds
@@ -350,6 +418,7 @@ class Bridge:
                 if status.get("sync_requested") or due:
                     self.sync_once("manual" if status.get("sync_requested") else "auto")
                     last_sync = time.time()
+                self.sync_market_data(status)
                 delay = self.cfg.poll_seconds
             except BridgeError as exc:
                 log.error("%s", exc)
@@ -421,6 +490,7 @@ def main(argv: list[str] | None = None) -> int:
         bridge = Bridge(init_mt5(cfg), api, cfg)
         if args.command == "once":
             bridge.sync_once("manual")
+            bridge.sync_market_data(api.status(), force=True)
         else:
             log.info("TradePilot bridge %s running for account %s. Press Ctrl+C to stop.", VERSION, cfg.login)
             bridge.run()

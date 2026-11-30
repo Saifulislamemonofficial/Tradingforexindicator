@@ -28,6 +28,7 @@ All endpoints: `Authorization: Bearer tp_…`, JSON.
 | GET | `/api/v1/sync/status` | Heartbeat. Returns `last_deal_at` (UTC, for incremental sync) and `sync_requested` (user pressed **Sync now**). |
 | POST | `/api/v1/sync` | One push: `account` snapshot (required), `deals[]` (≤ 2000), `positions[]` (≤ 500), `trigger`, `bridge`. Atomic: all or nothing. |
 | POST | `/api/v1/sync/error` | Bridge-side error (terminal closed, not logged in…). Shown on the account. |
+| POST | `/api/v1/market/candles` | Closed OHLC candles for market analysis (symbols/timeframes from `market_data` in the status response). See `docs/MARKET_ANALYSIS.md`. |
 
 `account`: `login`, `server`, `currency`, `balance`, `equity`, `leverage`, `utc_offset_seconds` (broker server time − UTC).
 `deals[]`: `ticket`, `order`, `position_id`, `symbol`, `type` (buy, sell, balance, credit, charge, correction, bonus, commission, other), `entry` (in, out, inout, out_by, none), `volume`, `price`, `profit`, `commission`, `swap`, `fee`, `sl`, `tp`, `magic`, `comment`, `time` / `time_msc` (server time).

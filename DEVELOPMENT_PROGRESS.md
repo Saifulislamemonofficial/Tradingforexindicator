@@ -271,6 +271,30 @@ Workflow: phase by phase; each phase starts only on an explicit command.
 - 377 tests passing on SQLite and MariaDB (11 new). Pint clean, assets build.
 - Responsive sweep: 136 page views (every page as guest, customer and admin, plus detail pages) on desktop dark 1440 px and iPhone SE light 375 px: no error status, no horizontal overflow, no console errors.
 
+## Phase 13: Market analysis and trade ideas ✅ Completed (2026-11-30)
+
+Decision support, not a signal service: TradePilot never places trades and never claims accuracy.
+
+### Delivered
+
+- [x] Price data without any paid API: the MT5 bridge (Python 1.1) and EA (1.1) send closed candles for symbols/timeframes the user picks per MT5 account (`POST /api/v1/market/candles`, same token and limits); CSV upload (MT5 export or generic) for every broker.
+- [x] `market_candles` table (upsert per bar, newest 3,000 kept, tenant-scoped) and `trading_accounts.market_watchlist`.
+- [x] Analysis engine (`App\Services\MarketAnalysis`): ATR, swings, support/resistance zones with touch counts, breakout / retest held / failed breakout history per zone, trend with four visible votes, sensitivity setting.
+- [x] Rule-based ideas (breakout retest, level bounce) with entry, stop beyond the zone, targets at the next zones, reward:risk against the user's own minimum, and pass/fail checks; honest "no idea right now" state.
+- [x] TP / SL / lot size planner with exact decimal maths (lots rounded down, min lot and cross-pair rate handling), level buttons, "Plan this idea", prefilled "Record in journal" (open trade).
+- [x] `/analysis` page: SVG candlestick chart with zones and event markers, levels table, events timeline, permanent disclaimer, data source cards. Sidebar item.
+- [x] Docs: `docs/MARKET_ANALYSIS.md`; MT5_SYNC, DATABASE and bridge README updated.
+
+### Verification
+
+- 424 PHP tests passing on SQLite and MariaDB (47 new: indicators, swings, zones, breakouts/retests/failed breakouts, full analysis of two hand-designed candle fixtures, position sizing worked out by hand, CSV formats, candle API, page, tenancy, journal prefill); 14 Python bridge tests. Pint clean, assets build. Migration rolls back cleanly on MariaDB.
+- Browser check on desktop (dark, 1440 px) and iPhone SE (light): analysis page with chart, levels, idea, planner; no horizontal page overflow, no console errors.
+
+### Limits (by design)
+
+- Ideas use fixed rules on past prices; they are not backtested and no success rate is shown.
+- The analysis needs at least 50 closed candles of the chosen series.
+
 ## Remaining work (awaiting phase commands)
 
 Suggested order, to be confirmed by the product owner:

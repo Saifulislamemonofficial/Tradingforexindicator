@@ -27,7 +27,7 @@ users ─┬─< trading_accounts >── brokers (global catalogue)
 |---|---|---|
 | `users` | Accounts + profile (timezone, base currency, theme, `is_admin`, `suspended_at`/`suspension_reason`, last login), `referral_code`, `referred_by`/`referred_at`, `product_emails` opt-out | `email` unique; `referral_code` unique |
 | `brokers` | Exness, XM, Other MT5. Capability flags `supports_mt5`, `supports_proprietary_api`, `supports_csv` | `slug` unique; `RESTRICT` delete while accounts use it |
-| `trading_accounts` | Broker account: number, server, platform, connector, type, currency, leverage, balances, hashed sync token | unique (`user_id`, `broker_id`, `account_number`, `server`); `sync_token_hash` unique; soft deletes; **no password column** |
+| `trading_accounts` | Broker account: number, server, platform, connector, type, currency, leverage, balances, hashed sync token | unique (`user_id`, `broker_id`, `account_number`, `server`); `sync_token_hash` unique; soft deletes; **no password column**. `market_watchlist` json: symbols/timeframes the bridge sends candles for |
 | `trades` | Positions: ticket, symbol, direction, volume, prices, SL/TP, times, commission, swap, profit, `net_profit`, risk, rating, emotion, tags; journal fields `instrument_id`, `asset_class`, `conversion_rate`, `r_multiple`, `pips`, `entry_reason`, `exit_reason`, `mistakes`, `lessons_learned`, `personal_notes`; psychology fields `emotion_after`, `confidence` (1–10), `followed_plan`, `mistake_tags` (JSON) | **unique (`trading_account_id`, `broker_ticket`)** for sync duplicate prevention; indexes on (`user_id`, `closed_at`/`symbol`/`status`) |
 | `instruments` | Contract specs (contract size, pip size, currencies, digits). `user_id` NULL = global default, otherwise a private override | unique (`user_id`, `symbol`); trades may only reference global or own rows (model rule) |
 | `broker_sync_runs` | One bridge push or CSV import: counts, warnings, status | index (`trading_account_id`, `started_at`) |
@@ -52,6 +52,7 @@ users ─┬─< trading_accounts >── brokers (global catalogue)
 | `coach_reports` | AI coach report per period: type (weekly/monthly), start/end, currency, status, `facts`/`insights`/`ai_output` JSON, `ai_status`, provider, model, tokens | unique (`user_id`, `period_type`, `period_start`, `currency`) |
 | `ai_usage` | One AI provider call: status (pending/success/failed/rejected), tokens. Only `success` counts towards `ai_reviews_per_month` | index (`user_id`, `created_at`) |
 | `activity_logs` | Security/audit events with IP and user agent | immutable; secrets redacted |
+| `market_candles` | OHLC bars for market analysis (MT5 bridge or CSV), UTC bar open time, `decimal(20,8)` prices, newest 3,000 kept per series | unique (`user_id`, `symbol`, `timeframe`, `opened_at`) |
 
 ## Calculation rules
 

@@ -29,6 +29,7 @@ return [
         'items' => [
             ['label' => 'Trading Accounts', 'route' => 'accounts.index', 'icon' => 'wallet', 'phase' => 3],
             ['label' => 'Trade Journal', 'route' => 'journal.index', 'icon' => 'book-open', 'phase' => 4],
+            ['label' => 'Market Analysis', 'route' => 'analysis.index', 'icon' => 'arrow-trending-up', 'phase' => 13],
             ['label' => 'Strategies', 'route' => 'strategies.index', 'icon' => 'light-bulb', 'phase' => 7],
             ['label' => 'Screenshots', 'route' => 'screenshots.index', 'icon' => 'photo', 'phase' => 8],
             ['label' => 'Import trades', 'route' => 'imports.create', 'icon' => 'arrow-up-tray', 'phase' => 8],
