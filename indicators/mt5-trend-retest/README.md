@@ -98,7 +98,13 @@ to approximate an Exness Standard account.
 | **All 5** | 0.75 ATR | 1:0.5 | 477 | **61.6%** | −0.075R | −36.0R | — |
 | **All 5** | 1.5 ATR | 1:1 | 465 | 46.0% | −0.080R | −37.0R | — |
 
-EURUSD_2019_2022_PLACEHOLDER
+### Out-of-sample EURUSD 2019 – Jul 2022, H1, SL 1.5×ATR
+
+| TP | R:R | Trades | Win rate | Expectancy | Total | Profit factor | Max drawdown |
+|---|---|---|---|---|---|---|---|
+| 0.75 ATR | 1:0.5 | 239 | **61.9%** | −0.071R | −17.0R | 0.83 | 22R |
+| 1.5 ATR | 1:1 | 230 | 44.8% | −0.104R | −24.0R | 0.78 | 28R |
+| 2.25 ATR | 1:1.5 | 219 | 30.1% | −0.247R | −54.0R | 0.64 | 56.5R |
 
 ### What this means
 
