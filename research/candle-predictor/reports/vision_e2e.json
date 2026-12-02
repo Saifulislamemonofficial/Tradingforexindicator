@@ -1,0 +1,233 @@
+{
+ "EURUSD_2019_M1": {
+  "windows": 300,
+  "candle_count_exact": 0.9433333333333334,
+  "candle_color_accuracy": 1.0,
+  "mean_abs_shape_error": 0.0031904749944650533,
+  "same_call_as_true_data": 1.0,
+  "score_from_screenshot": {
+   "n_bars": 300,
+   "n_trades": 272,
+   "n_doji": 9,
+   "hits": 125,
+   "accuracy": 0.45955882352941174,
+   "ci_low": 0.40130771109001134,
+   "ci_high": 0.5189363302007479,
+   "coverage": 0.9366666666666666,
+   "p_vs_50": 0.20282181715237982,
+   "p_beats_breakeven": 0.9993922267250193,
+   "breakeven": 0.5555555555555556
+  },
+  "score_from_true_bars": {
+   "n_bars": 300,
+   "n_trades": 276,
+   "n_doji": 9,
+   "hits": 127,
+   "accuracy": 0.4601449275362319,
+   "ci_low": 0.40229415501600363,
+   "ci_high": 0.5190899026117964,
+   "coverage": 0.95,
+   "p_vs_50": 0.20613012156703553,
+   "p_beats_breakeven": 0.9993992239720791,
+   "breakeven": 0.5555555555555556
+  }
+ },
+ "EURUSD_2020_M1": {
+  "windows": 300,
+  "candle_count_exact": 0.9566666666666667,
+  "candle_color_accuracy": 1.0,
+  "mean_abs_shape_error": 0.0025204789370310374,
+  "same_call_as_true_data": 1.0,
+  "score_from_screenshot": {
+   "n_bars": 300,
+   "n_trades": 277,
+   "n_doji": 9,
+   "hits": 131,
+   "accuracy": 0.4729241877256318,
+   "ci_low": 0.4149018458073686,
+   "ci_high": 0.5316872366486627,
+   "coverage": 0.9533333333333334,
+   "p_vs_50": 0.4002901309574472,
+   "p_beats_breakeven": 0.9975874363679667,
+   "breakeven": 0.5555555555555556
+  },
+  "score_from_true_bars": {
+   "n_bars": 300,
+   "n_trades": 286,
+   "n_doji": 9,
+   "hits": 138,
+   "accuracy": 0.4825174825174825,
+   "ci_low": 0.42522165970812487,
+   "ci_high": 0.540276719851901,
+   "coverage": 0.9833333333333333,
+   "p_vs_50": 0.5946780571488709,
+   "p_beats_breakeven": 0.9944147900089371,
+   "breakeven": 0.5555555555555556
+  }
+ },
+ "EURUSD_2021_M1": {
+  "windows": 300,
+  "candle_count_exact": 0.9466666666666667,
+  "candle_color_accuracy": 1.0,
+  "mean_abs_shape_error": 0.002994566976155177,
+  "same_call_as_true_data": 1.0,
+  "score_from_screenshot": {
+   "n_bars": 300,
+   "n_trades": 284,
+   "n_doji": 10,
+   "hits": 139,
+   "accuracy": 0.4894366197183099,
+   "ci_low": 0.43182842244017666,
+   "ci_high": 0.5473267693637337,
+   "coverage": 0.98,
+   "p_vs_50": 0.7667600163481921,
+   "p_beats_breakeven": 0.9891494287634247,
+   "breakeven": 0.5555555555555556
+  },
+  "score_from_true_bars": {
+   "n_bars": 300,
+   "n_trades": 286,
+   "n_doji": 10,
+   "hits": 140,
+   "accuracy": 0.48951048951048953,
+   "ci_low": 0.43209975379465915,
+   "ci_high": 0.5471992739413564,
+   "coverage": 0.9866666666666667,
+   "p_vs_50": 0.7675530279199934,
+   "p_beats_breakeven": 0.9892957098171905,
+   "breakeven": 0.5555555555555556
+  }
+ },
+ "GBPUSD_2017_M1": {
+  "windows": 300,
+  "candle_count_exact": 0.96,
+  "candle_color_accuracy": 1.0,
+  "mean_abs_shape_error": 0.0026333107413169894,
+  "same_call_as_true_data": 1.0,
+  "score_from_screenshot": {
+   "n_bars": 300,
+   "n_trades": 283,
+   "n_doji": 3,
+   "hits": 145,
+   "accuracy": 0.5123674911660777,
+   "ci_low": 0.45435683659785264,
+   "ci_high": 0.5700468881244362,
+   "coverage": 0.9533333333333334,
+   "p_vs_50": 0.7214131574535916,
+   "p_beats_breakeven": 0.9356986498455948,
+   "breakeven": 0.5555555555555556
+  },
+  "score_from_true_bars": {
+   "n_bars": 300,
+   "n_trades": 291,
+   "n_doji": 3,
+   "hits": 148,
+   "accuracy": 0.5085910652920962,
+   "ci_low": 0.4514153529792602,
+   "ci_high": 0.5655429134056607,
+   "coverage": 0.98,
+   "p_vs_50": 0.8146586502780002,
+   "p_beats_breakeven": 0.9523665576735557,
+   "breakeven": 0.5555555555555556
+  }
+ },
+ "USDJPY_2017_M1": {
+  "windows": 300,
+  "candle_count_exact": 0.9366666666666666,
+  "candle_color_accuracy": 1.0,
+  "mean_abs_shape_error": 0.002770805528906555,
+  "same_call_as_true_data": 1.0,
+  "score_from_screenshot": {
+   "n_bars": 300,
+   "n_trades": 287,
+   "n_doji": 6,
+   "hits": 119,
+   "accuracy": 0.4146341463414634,
+   "ci_low": 0.3591309234462226,
+   "ci_high": 0.4723924082043421,
+   "coverage": 0.9766666666666667,
+   "p_vs_50": 0.004522825951674926,
+   "p_beats_breakeven": 0.9999993706816236,
+   "breakeven": 0.5555555555555556
+  },
+  "score_from_true_bars": {
+   "n_bars": 300,
+   "n_trades": 290,
+   "n_doji": 6,
+   "hits": 121,
+   "accuracy": 0.41724137931034483,
+   "ci_low": 0.36193233519450274,
+   "ci_high": 0.4747142694315306,
+   "coverage": 0.9866666666666667,
+   "p_vs_50": 0.005688236340076532,
+   "p_beats_breakeven": 0.9999991303431603,
+   "breakeven": 0.5555555555555556
+  }
+ },
+ "AUDUSD_2017_M1": {
+  "windows": 300,
+  "candle_count_exact": 0.9466666666666667,
+  "candle_color_accuracy": 1.0,
+  "mean_abs_shape_error": 0.0025136624075938205,
+  "same_call_as_true_data": 1.0,
+  "score_from_screenshot": {
+   "n_bars": 300,
+   "n_trades": 276,
+   "n_doji": 7,
+   "hits": 131,
+   "accuracy": 0.4746376811594203,
+   "ci_low": 0.41647850116314167,
+   "ci_high": 0.5334931718727312,
+   "coverage": 0.9433333333333334,
+   "p_vs_50": 0.43397059099328267,
+   "p_beats_breakeven": 0.9970801777371083,
+   "breakeven": 0.5555555555555556
+  },
+  "score_from_true_bars": {
+   "n_bars": 300,
+   "n_trades": 282,
+   "n_doji": 7,
+   "hits": 137,
+   "accuracy": 0.4858156028368794,
+   "ci_low": 0.4280656260637719,
+   "ci_high": 0.5439468313557855,
+   "coverage": 0.9633333333333334,
+   "p_vs_50": 0.6768674798115433,
+   "p_beats_breakeven": 0.9920140324500363,
+   "breakeven": 0.5555555555555556
+  }
+ },
+ "XAUUSD_2018Q1_M1": {
+  "windows": 300,
+  "candle_count_exact": 0.94,
+  "candle_color_accuracy": 1.0,
+  "mean_abs_shape_error": 0.0029174602133605356,
+  "same_call_as_true_data": 0.9930313588850174,
+  "score_from_screenshot": {
+   "n_bars": 300,
+   "n_trades": 285,
+   "n_doji": 2,
+   "hits": 131,
+   "accuracy": 0.45964912280701753,
+   "ci_low": 0.40270952355468204,
+   "ci_high": 0.5176620183496337,
+   "coverage": 0.9566666666666667,
+   "p_vs_50": 0.19242713586651497,
+   "p_beats_breakeven": 0.9995262553849134,
+   "breakeven": 0.5555555555555556
+  },
+  "score_from_true_bars": {
+   "n_bars": 300,
+   "n_trades": 295,
+   "n_doji": 2,
+   "hits": 136,
+   "accuracy": 0.4610169491525424,
+   "ci_low": 0.40499954249364584,
+   "ci_high": 0.5180365714017825,
+   "coverage": 0.99,
+   "p_vs_50": 0.20015141470876902,
+   "p_beats_breakeven": 0.9995402229314809,
+   "breakeven": 0.5555555555555556
+  }
+ }
+}

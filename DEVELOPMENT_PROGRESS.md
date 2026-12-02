@@ -271,6 +271,26 @@ Workflow: phase by phase; each phase starts only on an explicit command.
 - 377 tests passing on SQLite and MariaDB (11 new). Pint clean, assets build.
 - Responsive sweep: 136 page views (every page as guest, customer and admin, plus detail pages) on desktop dark 1440 px and iPhone SE light 375 px: no error status, no horizontal overflow, no console errors.
 
+## Research: chart screenshot next-candle predictor ✅ Completed (2026-12-02)
+
+Standalone Python prototype in `research/candle-predictor/` (no change to the Laravel app). Built to check whether "upload a chart screenshot, get the next candle" services can work.
+
+### Delivered
+
+- [x] Screenshot to candles with deterministic computer vision (`candlepred/vision.py`), CLI `python -m candlepred predict chart.png --drop-last`.
+- [x] Baselines, candle-pattern rules, logistic regression and gradient boosting on 20 scale-invariant features.
+- [x] Walk-forward backtest on real Dukascopy M1 data (EURUSD 2019-2021, GBPUSD/USDJPY/AUDUSD 2017, XAUUSD Jan-Apr 2018; about 2.27M bars) at M1/M5/M15/H1, Wilson intervals, Holm-corrected tests, payout break-even, calibration, bid/ask/mid robustness check.
+- [x] End-to-end screenshot check on 2,100 charts rendered from real bars.
+- [x] Reports: `research/candle-predictor/reports/REPORT.md` (generated) and `REPORT_BN.md` (Bangla summary).
+
+### Result
+
+Best honest hit rates are about 51-53% on every candle and about 55% when a model only trades at 55%+ confidence (1-2% of M1 candles). Nothing beats the 80%-payout break-even of 55.56%. Classic patterns score below 50%.
+
+### Verification
+
+- 19 pytest tests (statistics, no look-ahead, scale invariance, HST reader, vision on 4 themes).
+
 ## Remaining work (awaiting phase commands)
 
 Suggested order, to be confirmed by the product owner:
